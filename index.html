@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Komunitas Bola</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Barlow:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0b1a11);--ink:light-dark(#0d1f14,#eef6f0);--mute:light-dark(#4d6155,#a5bbad);--line:light-dark(#d3ded6,#2a4133);--soft:light-dark(#eef5f0,#13281b);--rumput:#1c7a3e;--rumput2:#1f8545;--kuning:#ffd91a;--bad:light-dark(#b3261e,#ff9d94)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Barlow Condensed",Impact,sans-serif;font-weight:700;line-height:1.05;margin:0}
+h2{font-size:32px}h3{font-size:24px}p{margin:0}
+header{background:#0d3b20;color:#fff}
+.in{max-width:1000px;margin:auto;padding:14px 16px}
+header .in{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;justify-content:space-between}
+header h1{font-size:26px}
+nav{display:flex;gap:4px}
+button,input,select{font:inherit;min-height:44px;border-radius:8px}
+button{cursor:pointer;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:8px 16px;font-weight:600}
+button:disabled{opacity:.55;cursor:default}
+:focus-visible{outline:3px solid var(--kuning);outline-offset:2px;box-shadow:0 0 0 2px #0d1f14}
+nav button{background:none;border-color:transparent;color:#fff}nav button[aria-current=page]{background:#fff;color:#0d3b20}
+.utama{background:var(--kuning);border-color:var(--kuning);color:#0d1f14}
+.bahaya{color:var(--bad)}
+main .in{display:grid;gap:28px;padding-block:24px 56px}
+.event{display:grid;grid-template-columns:minmax(0,1fr);gap:18px;padding-bottom:28px;border-bottom:1px solid var(--line)}
+@media(min-width:720px){.event{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:28px}}
+.lap{position:relative;background:repeating-linear-gradient(0deg,var(--rumput) 0 12.5%,var(--rumput2) 12.5% 25%);border-radius:10px;padding:26px 12px;min-height:320px;display:flex;flex-direction:column;justify-content:space-around;gap:14px;overflow:hidden;color:#fff}
+.lap svg{position:absolute;inset:8px;width:calc(100% - 16px);height:calc(100% - 16px)}
+.baris{position:relative;display:flex;flex-wrap:wrap;justify-content:center;gap:10px 6px}
+.org{width:74px;text-align:center;font-size:14px;line-height:1.2;font-weight:600;overflow-wrap:anywhere;text-shadow:0 1px 2px #0a3218}
+.org i{display:block;width:30px;height:30px;margin:0 auto 3px;border-radius:50%;background:#fff;box-shadow:0 3px 0 #0f5128}
+.org.aku i{background:var(--kuning)}
+.kosong{position:relative;text-align:center;font-weight:600;background:#0d3b20;border-radius:8px;padding:10px 14px;align-self:center}
+.info{display:grid;gap:12px;align-content:start}
+.info b.angka{font:700 44px/1 "Barlow Condensed",sans-serif}
+.bar{height:10px;border-radius:5px;background:var(--line);overflow:hidden}.bar i{display:block;height:100%;background:var(--rumput)}
+.mute{color:var(--mute)}.aksi{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+ol{margin:4px 0 0;padding-left:22px}
+form{display:grid;gap:16px;max-width:620px}
+.dua{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+label{display:grid;gap:5px;font-weight:600}
+input,select{width:100%;border:1px solid light-dark(#7c9284,#5b7a67);background:var(--bg);color:var(--ink);padding:8px 12px}
+.saya{background:var(--soft)}.saya .in{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center}.saya select{width:auto;flex:1 1 200px;max-width:340px}
+.brs{display:grid;grid-template-columns:minmax(0,1fr) minmax(130px,170px);gap:6px 12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.hp{position:absolute;left:-9999px}
+#pesan{position:fixed;left:16px;right:16px;bottom:16px;max-width:520px;margin:auto;background:#0d1f14;color:#fff;border:1px solid #fff;border-radius:8px;padding:12px 16px;z-index:5}
+[hidden]{display:none!important}
+section{display:grid;gap:14px}
+a{color:inherit}
+#demo{background:var(--kuning);color:#0d1f14;padding:8px 16px;text-align:center;font-weight:600}
+summary{cursor:pointer;min-height:44px;padding:10px 0;font-weight:600}
+</style></head><body>
+<p id="demo" hidden>Demo dengan data contoh. Perubahan hilang saat dimuat ulang.</p>
+<header><div class="in"><h1>Komunitas Bola</h1><nav aria-label="Menu"><button data-t="jadwal">Jadwal</button><button data-t="gabung">Gabung</button><button data-t="admin">Admin</button></nav></div></header>
+<div class="saya" id="bar"><div class="in"><label for="nama">Saya adalah</label><select id="nama"></select></div></div>
+<main>
+<div class="in" id="jadwal"><p class="mute">Memuat jadwal…</p></div>
+<div class="in" id="gabung" hidden>
+<section><h2>Gabung jadi member</h2><p>Isi data singkat ini. Admin akan menghubungi Anda lewat WhatsApp untuk jadwal trial. Nomor Anda hanya terlihat oleh admin.</p>
+<form id="fg">
+<label>Nama panggilan<input id="g-nama" name="nama" required maxlength="60" autocomplete="nickname"></label>
+<label>Nomor WhatsApp<input id="g-wa" name="wa" required type="tel" inputmode="tel" placeholder="0812xxxxxxxx" autocomplete="tel"></label>
+<div class="dua"><label>Posisi<select id="g-pos" name="posisi" required><option value="">Pilih</option><option>Kiper</option><option>Bek</option><option>Gelandang</option><option>Penyerang</option></select></label>
+<label>Level bermain<select id="g-lev" name="level"><option>Pemula</option><option>Sering main</option><option>Pernah ikut klub</option></select></label></div>
+<label>Tahu komunitas ini dari mana? (boleh kosong)<input id="g-tahu" name="tahu" maxlength="80"></label>
+<input class="hp" name="situs" tabindex="-1" autocomplete="off" aria-hidden="true">
+<div><button class="utama">Kirim pendaftaran</button></div></form>
+<p id="ok" hidden><b>Pendaftaran terkirim.</b> Tunggu pesan WhatsApp dari admin, ya.</p></section></div>
+<div class="in" id="admin" hidden>
+<form id="fp"><h2>Masuk admin</h2><label>Email<input id="p-email" name="email" type="email" autocomplete="username" required></label><label>Kata sandi<input id="p-sandi" name="sandi" type="password" autocomplete="current-password" required></label><div><button class="utama">Masuk</button></div></form>
+<div id="panel" hidden style="display:grid;gap:36px">
+<section><h2 id="je">Buat event</h2><form id="fe">
+<label>Nama event<input id="e-nama" name="nama" placeholder="Main rutin" maxlength="60"></label>
+<div class="dua"><label>Tanggal<input id="e-tgl" name="tanggal" type="date" required></label><label>Jam<input id="e-jam" name="jam" type="time" required value="19:00"></label></div>
+<label>Lapangan<input id="e-lap" name="lapangan" required maxlength="80"></label>
+<div class="dua"><label>Kuota pemain<input id="e-kuo" name="kuota" type="number" min="2" max="200" required value="14"></label><label>Biaya per orang (Rp)<input id="e-bia" name="biaya" type="number" min="0" step="1000"></label></div>
+<div class="aksi"><button class="utama" id="es">Buka open list</button><button type="button" id="eb" hidden>Batal ubah</button></div></form></section>
+<section><h2>Event dan absensi</h2><div id="ae"></div></section>
+<section><h2>Calon member</h2><div id="ac"></div></section>
+<section><h2>Member</h2><form id="fa"><div class="dua"><label>Nama<input id="a-nama" name="nama" required maxlength="60"></label><label>Posisi<select id="a-pos" name="posisi"><option>Kiper</option><option>Bek</option><option>Gelandang</option><option>Penyerang</option></select></label></div><div><button>Tambah member</button></div></form><div id="am"></div></section>
+<div><button id="keluar">Keluar dari admin</button></div>
+</div></div>
+</main>
+<div id="pesan" role="status" hidden></div>
+<script type="module">
+// TEMPEL KONFIGURASI FIREBASE DI SINI. Selama apiKey kosong, aplikasi berjalan dalam mode demo.
+const konfigurasi = {
+  apiKey: '',
+  authDomain: '',
+  projectId: '',
+  appId: ''
+};
+
+const demo = !konfigurasi.apiKey;
+const SDK = 'https://www.gstatic.com/firebasejs/12.0.0/';
+const POSISI = ['Kiper', 'Bek', 'Gelandang', 'Penyerang'];
+const bersih = x => String(x || '').trim().slice(0, 80);
+const idAcak = () => Array.from(crypto.getRandomValues(new Uint8Array(9)), b => (b % 36).toString(36)).join('');
+const awalHari = s => { const [y, m, d] = s.split('-').map(Number); return new Date(y, m - 1, d); };
+
+// ---------- Aturan murni ----------
+
+/** Isi slot kosong dengan cadangan paling awal. */
+function isiKosong(v) {
+  while (v.ikut.length < v.kuota && v.cadangan.length) v.ikut.push(v.cadangan.shift());
+}
+function masuk(v, x) {
+  if (v.ikut.includes(x) || v.cadangan.includes(x)) return;
+  (v.ikut.length < v.kuota && !v.cadangan.length ? v.ikut : v.cadangan).push(x);
+}
+function keluar(v, x) {
+  const penuhLebih = v.ikut.length > v.kuota;
+  for (const k of ['ikut', 'cadangan', 'mangkir']) v[k] = v[k].filter(y => y !== x);
+  if (!penuhLebih) isiKosong(v);
+}
+
+/**
+ * Saat banyak orang mendaftar bersamaan, data bisa berubah di antara baca dan tulis,
+ * lalu firestore.rules menolak tulisan yang sudah basi. Baca ulang dan coba lagi.
+ */
+async function ulangi(kerja) {
+  for (let n = 1; ; n++) {
+    try { return await kerja(); } catch (e) {
+      if (n >= 10 || !['permission-denied', 'aborted', 'failed-precondition'].includes(e.code)) throw e;
+      await new Promise(r => setTimeout(r, Math.random() * 250 * n));
+    }
+  }
+}
+
+// ---------- Operasi aplikasi ----------
+
+async function mulai() {
+  const db = demo ? adapterDemo() : await adapterFirebase();
+  const ambilAnggota = async t => (await t.ambil('info/anggota')) || { daftar: {} };
+  const namaDipakai = (daftar, nama, kecuali) => Object.entries(daftar).some(([k, a]) => k !== kecuali && a.nama.toLowerCase() === nama.toLowerCase());
+  const ubahEvent = (id, fn) => db.trx(async t => {
+    const v = await t.ambil('event/' + id);
+    if (!v) throw new Error('Event ini sudah dihapus.');
+    const h = fn(v);
+    t.ubah('event/' + id, { ikut: v.ikut, cadangan: v.cadangan, mangkir: v.mangkir });
+    return h;
+  });
+
+  return {
+    pantauAnggota: (cb, gagal) => db.dengarDok('info/anggota', d => cb((d && d.daftar) || {}), gagal),
+    pantauEvent: (cb, gagal) => db.dengarEvent(true, cb, gagal),
+    pantauAdmin: (cbEvent, cbCalon, gagal) => {
+      const a = db.dengarEvent(false, cbEvent, gagal), b = db.dengarCalon(cbCalon, gagal);
+      return () => { a(); b(); };
+    },
+    masukAdmin: db.masukAdmin, keluarAdmin: db.keluarAdmin, saatLogin: db.saatLogin,
+
+    daftar: (id, x, aksi) => ulangi(() => db.trx(async t => {
+      const v = await t.ambil('event/' + id);
+      if (!v || v.tutup <= new Date()) throw new Error('Pendaftaran event ini sudah ditutup. Hubungi admin.');
+      const sebelum = JSON.stringify([v.ikut, v.cadangan]);
+      aksi === 'Ikut' ? masuk(v, x) : keluar(v, x);
+      if (JSON.stringify([v.ikut, v.cadangan]) !== sebelum) t.ubah('event/' + id, { ikut: v.ikut, cadangan: v.cadangan });
+      return v.ikut.includes(x) ? 'Ikut' : v.cadangan.includes(x) ? 'Cadangan' : 'Batal';
+    })),
+
+    async gabung(f) {
+      if (f.situs) return; // kolom jebakan untuk robot
+      const n = String(f.wa || '').replace(/\D/g, ''), wa = n.startsWith('0') ? '62' + n.slice(1) : n.startsWith('8') ? '62' + n : n;
+      if (!/^62\d{8,13}$/.test(wa)) throw new Error('Nomor WhatsApp belum benar. Contoh: 0812xxxxxxxx.');
+      if (bersih(f.nama).length < 2) throw new Error('Isi nama Anda.');
+      try {
+        await db.buatCalon(wa, { nama: bersih(f.nama), posisi: f.posisi, level: bersih(f.level), tahu: bersih(f.tahu), status: 'Baru' });
+      } catch (e) {
+        throw e.code === 'permission-denied' ? new Error('Nomor ini mungkin sudah pernah mendaftar. Hubungi admin.') : e;
+      }
+    },
+
+    async simpanEvent(x, id) {
+      const kuota = Math.floor(Number(x.kuota));
+      if (!x.tanggal || !x.jam || !bersih(x.lapangan)) throw new Error('Isi tanggal, jam, dan lapangan.');
+      if (!(kuota >= 2 && kuota <= 200)) throw new Error('Kuota harus 2 sampai 200 orang.');
+      const isi = { nama: bersih(x.nama) || 'Main bola', tanggal: x.tanggal, jam: x.jam, lapangan: bersih(x.lapangan), kuota,
+        biaya: Math.max(0, Math.floor(Number(x.biaya) || 0)), tutup: awalHari(x.tanggal) };
+      await db.trx(async t => {
+        if (!id) return t.tulis('event/' + idAcak(), { ...isi, ikut: [], cadangan: [], mangkir: [] });
+        const v = await t.ambil('event/' + id);
+        if (!v) throw new Error('Event ini sudah dihapus.');
+        Object.assign(v, isi);
+        if (v.tutup > new Date()) isiKosong(v);
+        t.tulis('event/' + id, v);
+      });
+    },
+    hapusEvent: id => db.hapus('event/' + id),
+
+    status: (id, x, status) => ubahEvent(id, v => {
+      const kunci = { Ikut: 'ikut', Cadangan: 'cadangan', Mangkir: 'mangkir' }[status];
+      for (const k of ['ikut', 'cadangan', 'mangkir']) v[k] = v[k].filter(y => y !== x);
+      if (v.tutup > new Date() && status !== 'Ikut') isiKosong(v);
+      if (kunci) v[kunci].push(x);
+    }),
+
+    tambahAnggota: (nama, posisi) => db.trx(async t => {
+      const a = await ambilAnggota(t); nama = bersih(nama);
+      if (!nama || !POSISI.includes(posisi)) throw new Error('Isi nama dan posisi.');
+      if (namaDipakai(a.daftar, nama)) throw new Error('Nama itu sudah ada.');
+      a.daftar[idAcak()] = { nama, posisi, aktif: true, trial: false };
+      t.tulis('info/anggota', a);
+    }),
+    aktifkan: (id, aktif) => db.trx(async t => {
+      const a = await ambilAnggota(t);
+      a.daftar[id].aktif = aktif;
+      t.tulis('info/anggota', a);
+    }),
+
+    calon: (wa, status) => db.trx(async t => {
+      const c = await t.ambil('calon/' + wa), a = await ambilAnggota(t);
+      if (!c) throw new Error('Data pendaftar tidak ditemukan.');
+      let id = c.anggota || '';
+      if (status === 'Trial' || status === 'Diterima') {
+        if (namaDipakai(a.daftar, c.nama, id)) throw new Error('Nama ' + c.nama + ' sudah dipakai member lain. Tambahkan lewat "Tambah member" dengan nama berbeda.');
+        id = id || idAcak(); // nomor WA sengaja tidak dipakai sebagai id karena daftar member terbuka
+        a.daftar[id] = { nama: c.nama, posisi: c.posisi, aktif: true, trial: status === 'Trial' };
+      } else if (id && a.daftar[id]) a.daftar[id].aktif = false;
+      if (id) t.tulis('info/anggota', a);
+      t.ubah('calon/' + wa, { status, anggota: id });
+    }),
+    hapusCalon: wa => db.hapus('calon/' + wa)
+  };
+}
+
+// ---------- Firebase ----------
+
+async function adapterFirebase() {
+  const [A, F, U] = await Promise.all(['app', 'firestore', 'auth'].map(n => import(SDK + 'firebase-' + n + '.js')));
+  const app = A.initializeApp(konfigurasi), db = F.getFirestore(app), auth = U.getAuth(app);
+  const ref = p => F.doc(db, p);
+  const ubahWaktu = d => { if (!d) return d; const x = { ...d }; for (const k of ['tutup', 'waktu']) if (x[k] && x[k].toDate) x[k] = x[k].toDate(); return x; };
+  const isi = s => s.docs.map(d => ({ id: d.id, ...ubahWaktu(d.data({ serverTimestamps: 'estimate' })) }));
+  return {
+    trx: fn => F.runTransaction(db, t => fn({
+      ambil: async p => { const s = await t.get(ref(p)); return s.exists() ? ubahWaktu(s.data()) : null; },
+      tulis: (p, d) => { t.set(ref(p), d); }, ubah: (p, d) => { t.update(ref(p), d); }
+    })),
+    hapus: p => F.deleteDoc(ref(p)),
+    buatCalon: (wa, d) => F.setDoc(ref('calon/' + wa), { ...d, waktu: F.serverTimestamp() }),
+    dengarDok: (p, cb, gagal) => F.onSnapshot(ref(p), s => cb(s.data()), gagal),
+    dengarEvent: (hanyaBuka, cb, gagal) => F.onSnapshot(hanyaBuka
+      ? F.query(F.collection(db, 'event'), F.where('tutup', '>', new Date()), F.orderBy('tutup'), F.limit(20))
+      : F.query(F.collection(db, 'event'), F.orderBy('tutup', 'desc'), F.limit(40)), s => cb(isi(s)), gagal),
+    dengarCalon: (cb, gagal) => F.onSnapshot(F.query(F.collection(db, 'calon'), F.orderBy('waktu', 'desc'), F.limit(100)), s => cb(isi(s)), gagal),
+    masukAdmin: (e, p) => U.signInWithEmailAndPassword(auth, e, p),
+    keluarAdmin: () => U.signOut(auth),
+    saatLogin: cb => U.onAuthStateChanged(auth, u => cb(!!u))
+  };
+}
+
+// ---------- Mode demo: data di memori ----------
+
+function adapterDemo() {
+  const dok = new Map(), telinga = new Set(), salin = x => structuredClone(x);
+  const beri = () => telinga.forEach(f => f());
+  const pasang = f => { telinga.add(f); setTimeout(f); return () => telinga.delete(f); };
+  const semua = k => [...dok].filter(([p]) => p.startsWith(k + '/')).map(([p, d]) => ({ id: p.slice(k.length + 1), ...salin(d) }));
+  const tgl = n => { const d = new Date(); d.setDate(d.getDate() + n); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(x => String(x).padStart(2, '0')).join('-'); };
+  const orang = 'Raka Kiper,Bayu Bek,Dimas Bek,Ilham Bek,Fajar Gelandang,Yoga Gelandang,Aldi Gelandang,Reno Penyerang,Galih Penyerang,Tio Kiper,Hendra Bek,Surya Gelandang'.split(',').map(s => s.split(' '));
+  dok.set('info/anggota', { daftar: Object.fromEntries(orang.map(([nama, posisi], i) => ['m' + i, { nama, posisi, aktif: true, trial: false }])) });
+  const ids = n => Array.from({ length: n }, (_, i) => 'm' + i);
+  [[-6, 'Main rutin', 10, 50000, 9], [3, 'Main rutin', 10, 50000, 8], [10, 'Fun match antar komunitas', 16, 75000, 2]].forEach(([n, nama, kuota, biaya, k], i) =>
+    dok.set('event/e' + i, { nama, tanggal: tgl(n), jam: '19:00', lapangan: 'Lapangan contoh', kuota, biaya, tutup: awalHari(tgl(n)), ikut: ids(k), cadangan: [], mangkir: n < 0 ? ['m9'] : [] }));
+  let login = () => {};
+  return {
+    async trx(fn) {
+      const antre = [], h = await fn({ ambil: async p => dok.has(p) ? salin(dok.get(p)) : null, tulis: (p, d) => { antre.push([p, d]); }, ubah: (p, d) => { antre.push([p, { ...dok.get(p), ...d }]); } });
+      antre.forEach(([p, d]) => dok.set(p, salin(d))); beri(); return h;
+    },
+    async hapus(p) { dok.delete(p); beri(); },
+    async buatCalon(wa, d) { if (dok.has('calon/' + wa)) throw Object.assign(new Error(), { code: 'permission-denied' }); dok.set('calon/' + wa, { ...d, waktu: new Date() }); beri(); },
+    dengarDok: (p, cb) => pasang(() => cb(salin(dok.get(p)))),
+    dengarEvent: (buka, cb) => pasang(() => cb(semua('event').filter(v => !buka || v.tutup > new Date()).sort((a, b) => buka ? a.tutup - b.tutup : b.tutup - a.tutup))),
+    dengarCalon: cb => pasang(() => cb(semua('calon').sort((a, b) => b.waktu - a.waktu))),
+    async masukAdmin() { login(true); }, async keluarAdmin() { login(false); }, saatLogin: cb => { login = cb; cb(false); }
+  };
+}
+
+// ---------- Tampilan ----------
+
+const $ = i => document.getElementById(i);
+const h = (t, a, ...k) => { const e = document.createElement(t); for (const x in a) x.startsWith('on') ? e[x] = a[x] : a[x] === true ? e.setAttribute(x, '') : a[x] !== false && a[x] != null && e.setAttribute(x, a[x]); e.append(...k.flat().filter(x => x != null && x !== false)); return e; };
+const simpan = { ambil(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, taruh(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
+let O = null, E = null, EA = null, C = null, ubah = null, aku = simpan.ambil('anggota'), jeda, hapus = null, berhenti = null;
+const namaDari = x => { const o = O && O[x]; return o ? o.nama + (o.trial ? ' (trial)' : '') : 'Mantan member'; };
+const daftarNama = () => Object.keys(O || {}).filter(x => O[x].aktif).sort((a, b) => namaDari(a).localeCompare(namaDari(b)));
+const terbuka = v => v.tutup > new Date();
+const bulan = 'Januari Februari Maret April Mei Juni Juli Agustus September Oktober November Desember'.split(' '), hari = 'Minggu Senin Selasa Rabu Kamis Jumat Sabtu'.split(' ');
+const tgl = (s, geser) => { const p = s.split('-').map(Number), d = new Date(p[0], p[1] - 1, p[2] + (geser || 0)); return hari[d.getDay()] + ', ' + d.getDate() + ' ' + bulan[d.getMonth()] + ' ' + d.getFullYear(); };
+const rp = n => n ? 'Rp' + n.toLocaleString('id-ID') : 'Biaya menyusul';
+const jam = v => v.jam.replace(':', '.');
+const kabar = t => { $('pesan').textContent = t; $('pesan').hidden = false; clearTimeout(jeda); jeda = setTimeout(() => $('pesan').hidden = true, 5000); };
+const pesanGalat = e => ({ 'permission-denied': 'Tidak diizinkan. Mungkin pendaftaran sudah ditutup atau akun ini bukan admin.', unavailable: 'Tidak ada koneksi internet.', 'auth/invalid-credential': 'Email atau kata sandi salah.', 'auth/too-many-requests': 'Terlalu banyak percobaan. Coba lagi nanti.', 'auth/network-request-failed': 'Tidak ada koneksi internet.' })[e.code] || e.message;
+const jalan = async (tombol, kerja) => { if (tombol) tombol.disabled = true; try { await kerja(); } catch (e) { kabar(pesanGalat(e)); } finally { if (tombol) tombol.disabled = false; } };
+
+const buka = t => { for (const i of ['jadwal', 'gabung', 'admin']) $(i).hidden = i !== t; $('bar').hidden = t !== 'jadwal'; document.querySelectorAll('nav button').forEach(b => b.dataset.t === t ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')); };
+document.querySelectorAll('nav button').forEach(b => b.onclick = () => buka(b.dataset.t));
+
+function garis() {
+  const w = document.createElement('div');
+  w.innerHTML = '<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><g fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2"><g vector-effect="non-scaling-stroke"><rect x=".5" y=".5" width="99" height="99" vector-effect="non-scaling-stroke"/><rect x="25" y="82" width="50" height="17.5" vector-effect="non-scaling-stroke"/><rect x="38" y="93" width="24" height="6.5" vector-effect="non-scaling-stroke"/><path d="M32 .5 A18 17 0 0 0 68 .5" vector-effect="non-scaling-stroke"/><path d="M40 82 A10 6 0 0 1 60 82" vector-effect="non-scaling-stroke"/></g></g></svg>';
+  return w.firstChild;
+}
+function lapangan(v) {
+  const grup = ['Penyerang', 'Gelandang', 'Bek', 'Kiper'], el = h('div', { class: 'lap' }, garis());
+  if (!v.ikut.length) el.append(h('p', { class: 'kosong' }, 'Belum ada pemain. Jadilah yang pertama.'));
+  else for (const g of grup) { const o = v.ikut.filter(x => ((O[x] && O[x].posisi) || 'Gelandang') === g); if (o.length) el.append(h('div', { class: 'baris' }, o.map(x => h('span', { class: 'org' + (x === aku ? ' aku' : '') }, h('i'), namaDari(x))))); }
+  return el;
+}
+function kartu(v) {
+  const ikut = v.ikut.includes(aku), cad = v.cadangan.indexOf(aku), sisa = v.kuota - v.ikut.length;
+  const kirim = aksi => ev => {
+    if (!aku) { kabar('Pilih nama Anda dulu di bagian atas.'); $('nama').focus(); return; }
+    jalan(ev.currentTarget, async () => { const r = await toko.daftar(v.id, aku, aksi); kabar(r === 'Ikut' ? 'Anda masuk daftar pemain.' : r === 'Cadangan' ? 'Kuota penuh. Anda masuk daftar cadangan.' : 'Anda batal ikut.'); });
+  };
+  return h('article', { class: 'event' }, lapangan(v), h('div', { class: 'info' },
+    h('h2', {}, v.nama),
+    h('p', {}, h('b', {}, tgl(v.tanggal)), ', pukul ' + jam(v), h('br'), v.lapangan, h('br'), rp(v.biaya) + (v.biaya ? ' per orang' : '')),
+    h('div', {}, h('b', { class: 'angka' }, v.ikut.length + '/' + v.kuota), ' ', sisa > 0 ? 'sisa ' + sisa + ' slot' : 'kuota penuh', h('div', { class: 'bar' }, h('i', { style: 'width:' + Math.min(100, v.ikut.length / v.kuota * 100) + '%' }))),
+    ikut || cad >= 0 ? h('div', { class: 'aksi' }, h('b', {}, ikut ? 'Anda ikut main' : 'Anda cadangan ke-' + (cad + 1)), h('button', { onclick: kirim('Batal') }, 'Batal ikut'))
+      : h('div', {}, h('button', { class: 'utama', onclick: kirim('Ikut') }, sisa > 0 && !v.cadangan.length ? 'Ikut main' : 'Masuk cadangan')),
+    h('p', { class: 'mute' }, 'Daftar atau batal paling lambat ' + tgl(v.tanggal, -1) + '.'),
+    v.cadangan.length > 0 && h('div', {}, h('b', {}, 'Cadangan'), h('ol', {}, v.cadangan.map(x => h('li', {}, namaDari(x)))))));
+}
+function gambar() {
+  if (!O || !E) return;
+  if (aku && !(O[aku] && O[aku].aktif)) aku = '';
+  $('nama').replaceChildren(h('option', { value: '' }, 'Pilih nama Anda'), ...daftarNama().map(x => h('option', { value: x, selected: x === aku }, namaDari(x))));
+  const buka_ = E.filter(terbuka);
+  $('jadwal').replaceChildren(...(buka_.length ? buka_.map(kartu) : [h('section', {}, h('h2', {}, 'Belum ada event yang dibuka'), h('p', {}, 'Jadwal berikutnya akan muncul di sini.'))]),
+    h('p', {}, 'Nama Anda belum ada di daftar? ', h('button', { onclick: () => buka('gabung') }, 'Gabung jadi member')));
+}
+$('nama').onchange = e => { aku = e.target.value; simpan.taruh('anggota', aku); gambar(); };
+
+$('fg').onsubmit = e => { e.preventDefault(); const f = e.target; jalan(e.submitter, async () => { await toko.gabung(Object.fromEntries(new FormData(f))); f.reset(); f.hidden = true; $('ok').hidden = false; }); };
+
+const adm = (tombol, kerja, pesan) => jalan(tombol, async () => { try { await kerja(); if (pesan) kabar(pesan); } finally { panel(); } });
+$('fp').onsubmit = e => { e.preventDefault(); jalan(e.submitter, async () => { await toko.masukAdmin($('p-email').value.trim(), $('p-sandi').value); $('p-sandi').value = ''; }); };
+$('keluar').onclick = () => toko.keluarAdmin();
+
+const nl = String.fromCharCode(10);
+function teksWa(v) {
+  const b = ['*OPEN LIST: ' + v.nama.toUpperCase() + '*', tgl(v.tanggal) + ', pukul ' + jam(v), v.lapangan, rp(v.biaya), '', '*Pemain (' + v.ikut.length + '/' + v.kuota + ')*'];
+  for (let i = 0; i < Math.max(v.kuota, v.ikut.length); i++) b.push((i + 1) + '. ' + (v.ikut[i] ? namaDari(v.ikut[i]) : ''));
+  if (v.cadangan.length) b.push('', '*Cadangan*', ...v.cadangan.map((x, i) => (i + 1) + '. ' + namaDari(x)));
+  if (terbuka(v)) b.push('', 'Daftar paling lambat ' + tgl(v.tanggal, -1) + ':', location.href.split('#')[0]);
+  return b.join(nl);
+}
+const pilihan = (isi, kini, label, fn) => h('select', { 'aria-label': label, onchange: fn }, isi.map(x => h('option', { value: x, selected: x === kini }, x)));
+function panel() {
+  if (!O || !EA || !C) return;
+  const melar = new Set([...document.querySelectorAll('#ae details[open]')].map(d => d.dataset.k));
+  const urut = [...EA.filter(terbuka).reverse(), ...EA.filter(v => !terbuka(v))];
+  $('ae').replaceChildren(...(urut.length ? urut.map(v => {
+    const isi = terbuka(v) ? ['Ikut', 'Cadangan', 'Tidak'] : ['Ikut', 'Mangkir', 'Tidak'];
+    const set = x => ev => { const s = ev.target.value; adm(ev.target, () => toko.status(v.id, x, s)); };
+    const ada = [...v.ikut.map(x => [x, 'Ikut']), ...v.mangkir.map(x => [x, 'Mangkir']), ...v.cadangan.map(x => [x, 'Cadangan'])];
+    const belum = daftarNama().filter(x => !ada.some(a => a[0] === x));
+    return h('details', { 'data-k': v.id, open: melar.has(v.id) }, h('summary', {}, v.nama + ', ' + tgl(v.tanggal) + ' (' + v.ikut.length + '/' + v.kuota + ')' + (terbuka(v) ? '' : ' sudah tutup')),
+      h('div', { class: 'aksi' }, h('a', { href: 'https://wa.me/?text=' + encodeURIComponent(teksWa(v)), target: '_blank', rel: 'noopener' }, 'Kirim ke WhatsApp'),
+        h('button', { onclick: () => navigator.clipboard.writeText(teksWa(v)).then(() => kabar('Teks disalin.'), () => kabar('Tidak bisa menyalin di browser ini.')) }, 'Salin teks'),
+        h('button', { onclick: () => mulaiUbah(v) }, 'Ubah'),
+        h('button', { class: 'bahaya', onclick: ev => { if (hapus !== v.id) { hapus = v.id; ev.target.textContent = 'Yakin? Ketuk lagi untuk hapus'; return; } hapus = null; adm(ev.target, () => toko.hapusEvent(v.id), 'Event dihapus.'); } }, 'Hapus')),
+      ada.map(a => h('div', { class: 'brs' }, h('span', {}, namaDari(a[0])), pilihan(isi.includes(a[1]) ? isi : [...isi, a[1]], a[1], 'Status ' + namaDari(a[0]), set(a[0])))),
+      belum.length > 0 && h('div', { class: 'brs' }, h('span', { class: 'mute' }, 'Tambahkan pemain'), h('select', { 'aria-label': 'Tambahkan pemain', onchange: ev => { const x = ev.target.value; if (x) adm(ev.target, () => toko.status(v.id, x, 'Ikut')); } }, h('option', { value: '' }, 'Pilih'), belum.map(x => h('option', { value: x }, namaDari(x))))));
+  }) : [h('p', { class: 'mute' }, 'Belum ada event.')]));
+  $('ac').replaceChildren(...(C.length ? C.map(c => h('div', { class: 'brs' }, h('div', {}, h('b', {}, c.nama), ' ', c.posisi + ', ' + c.level, h('br'), h('a', { href: 'https://wa.me/' + c.id, target: '_blank', rel: 'noopener' }, 'Chat ' + c.id), c.tahu && h('div', { class: 'mute' }, 'Dari: ' + c.tahu)),
+    pilihan(['Baru', 'Trial', 'Diterima', 'Ditolak', 'Hapus data'], c.status, 'Status ' + c.nama, ev => { const s = ev.target.value; adm(ev.target, () => s === 'Hapus data' ? toko.hapusCalon(c.id) : toko.calon(c.id, s), s === 'Hapus data' ? 'Data pendaftar dihapus.' : c.nama + ': ' + s); }))) : [h('p', { class: 'mute' }, 'Belum ada pendaftar. Bagikan link aplikasi ini, lalu minta mereka membuka menu Gabung.')]));
+  const lewat = EA.filter(v => !terbuka(v)), hitung = (k, x) => lewat.filter(v => v[k].includes(x)).length;
+  $('am').replaceChildren(...Object.keys(O).sort((a, b) => O[b].aktif - O[a].aktif || namaDari(a).localeCompare(namaDari(b))).map(x => h('div', { class: 'brs' },
+    h('div', {}, h('b', {}, namaDari(x)), ' ' + O[x].posisi, h('div', { class: 'mute' }, 'Hadir ' + hitung('ikut', x) + ', mangkir ' + hitung('mangkir', x))),
+    pilihan(['Aktif', 'Nonaktif'], O[x].aktif ? 'Aktif' : 'Nonaktif', 'Keaktifan ' + namaDari(x), ev => { const s = ev.target.value === 'Aktif'; adm(ev.target, () => toko.aktifkan(x, s)); }))));
+}
+const selesaiUbah = () => { ubah = null; $('fe').reset(); $('je').textContent = 'Buat event'; $('es').textContent = 'Buka open list'; $('eb').hidden = true; };
+function mulaiUbah(v) {
+  ubah = v; const f = $('fe').elements;
+  for (const x of ['nama', 'tanggal', 'jam', 'lapangan', 'kuota']) f[x].value = v[x];
+  f.biaya.value = v.biaya || ''; f.jam.value = v.jam.padStart(5, '0');
+  $('je').textContent = 'Ubah event'; $('es').textContent = 'Simpan perubahan'; $('eb').hidden = false; $('je').scrollIntoView();
+}
+$('eb').onclick = selesaiUbah;
+$('fe').onsubmit = e => { e.preventDefault(); const x = Object.fromEntries(new FormData(e.target)); jalan(e.submitter, async () => { await toko.simpanEvent(x, ubah && ubah.id); selesaiUbah(); kabar('Event tersimpan.'); }); };
+$('fa').onsubmit = e => { e.preventDefault(); const f = e.target; jalan(e.submitter, async () => { await toko.tambahAnggota(f.elements.nama.value, f.elements.posisi.value); f.reset(); kabar('Member ditambahkan.'); }); };
+
+$('demo').hidden = !demo;
+if (demo) { $('p-email').value = 'admin@contoh.com'; $('p-sandi').value = 'demo'; }
+buka('jadwal');
+const gagalMuat = e => $('jadwal').replaceChildren(h('p', {}, 'Jadwal gagal dimuat. ' + pesanGalat(e) + ' Muat ulang halaman ini.'));
+let toko;
+try {
+  toko = await mulai();
+  toko.pantauAnggota(d => { O = d; gambar(); panel(); }, gagalMuat);
+  toko.pantauEvent(d => { E = d; gambar(); }, gagalMuat);
+  toko.saatLogin(ya => {
+    if (berhenti) { berhenti(); berhenti = null; }
+    EA = C = null;
+    $('fp').hidden = ya; $('panel').hidden = !ya;
+    if (ya) berhenti = toko.pantauAdmin(d => { EA = d; panel(); }, d => { C = d; panel(); }, e => { if (e.code === 'permission-denied') { kabar('Akun ini bukan admin.'); toko.keluarAdmin(); } else kabar(pesanGalat(e)); });
+  });
+} catch (e) { gagalMuat(e); }
+</script>
+</body></html>
