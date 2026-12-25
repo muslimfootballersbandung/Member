@@ -2,10 +2,13 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Ganti GANTI_DENGAN_UID_ADMIN dengan User UID dari menu Authentication.
-    // Lebih dari satu admin: ['uid1', 'uid2']
-    function admin() {
+    // Isi User UID admin utama (menu Authentication) di fungsi utama() di bawah.
+    // Admin utama. Admin lain ditambahkan dari aplikasi, menu Admin.
+    function utama() {
       return request.auth != null && request.auth.uid in ['GANTI_DENGAN_UID_ADMIN'];
+    }
+    function admin() {
+      return utama() || (request.auth != null && exists(/databases/$(database)/documents/admin/$(request.auth.uid)));
     }
 
     function anggotaAktif(x) {
@@ -41,6 +44,38 @@ service cloud.firestore {
     match /info/anggota {
       allow get: if true;
       allow write: if admin();
+    }
+
+    match /admin/{uid} {
+      allow read: if admin();
+      allow write: if utama();
+    }
+
+    // Peringkat musim dan foto profil: terbuka dibaca, hanya admin yang menulis.
+    match /statistik/{tahun} {
+      allow get: if true;
+      allow write: if admin();
+    }
+    match /foto/{id} {
+      allow get: if true;
+      allow write: if admin();
+    }
+
+    // Level pemain hanya untuk admin.
+    match /rahasia/{x} {
+      allow read, write: if admin();
+    }
+
+    // Usulan profil: satu per anggota, usulan baru menggantikan yang lama.
+    match /usul/{id} {
+      allow read, delete: if admin();
+      allow create, update: if anggotaAktif(id)
+        && request.resource.data.keys().hasOnly(['nomor', 'posisi', 'foto', 'waktu'])
+        && request.resource.data.nomor is string && request.resource.data.nomor.matches('^[0-9]{0,3}$')
+        && request.resource.data.posisi in ['Kiper', 'Bek', 'Gelandang', 'Penyerang']
+        && request.resource.data.foto is string && request.resource.data.foto.size() <= 40000
+        && (request.resource.data.foto == '' || request.resource.data.foto.matches('^data:image/jpeg;base64,[A-Za-z0-9+/=]+$'))
+        && request.resource.data.waktu == request.time;
     }
 
     match /event/{id} {
