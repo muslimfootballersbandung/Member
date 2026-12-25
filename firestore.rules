@@ -1,0 +1,72 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Ganti GANTI_DENGAN_UID_ADMIN dengan User UID dari menu Authentication.
+    // Lebih dari satu admin: ['uid1', 'uid2']
+    function admin() {
+      return request.auth != null && request.auth.uid in ['GANTI_DENGAN_UID_ADMIN'];
+    }
+
+    function anggotaAktif(x) {
+      let semua = get(/databases/$(database)/documents/info/anggota).data.daftar;
+      return x in semua && semua[x].aktif == true;
+    }
+
+    // iB, cB = daftar pemain dan cadangan sebelum. iA, cA = sesudah.
+    function masukPemain(iB, cB, iA, cA, kuota) {
+      return iA.size() == iB.size() + 1 && iA.size() <= kuota && cB.size() == 0 && cA == cB
+        && iA == iB.concat([iA[iA.size() - 1]])
+        && !(iA[iA.size() - 1] in iB)
+        && anggotaAktif(iA[iA.size() - 1]);
+    }
+    function masukCadangan(iB, cB, iA, cA, kuota) {
+      return iA == iB && cA.size() == cB.size() + 1
+        && (iB.size() >= kuota || cB.size() > 0)
+        && cA == cB.concat([cA[cA.size() - 1]])
+        && !(cA[cA.size() - 1] in iB) && !(cA[cA.size() - 1] in cB)
+        && anggotaAktif(cA[cA.size() - 1]);
+    }
+    function keluarCadangan(iB, cB, iA, cA) {
+      return iA == iB && cA.size() == cB.size() - 1
+        && cA == cB.removeAll([cB.removeAll(cA)[0]]);
+    }
+    function keluarPemain(iB, cB, iA, cA, kuota) {
+      let sisa = iB.removeAll([iB.removeAll(iA)[0]]);
+      return (cB.size() > 0 && iB.size() <= kuota)
+        ? iA == sisa.concat([cB[0]]) && cA == cB.removeAll([cB[0]])
+        : iA == sisa && cA == cB;
+    }
+
+    match /info/anggota {
+      allow get: if true;
+      allow write: if admin();
+    }
+
+    match /event/{id} {
+      allow read: if true;
+      allow create, delete: if admin();
+      allow update: if admin() || (
+        request.time < resource.data.tutup
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ikut', 'cadangan'])
+        && request.resource.data.ikut is list && request.resource.data.cadangan is list
+        && (masukPemain(resource.data.ikut, resource.data.cadangan, request.resource.data.ikut, request.resource.data.cadangan, resource.data.kuota)
+         || masukCadangan(resource.data.ikut, resource.data.cadangan, request.resource.data.ikut, request.resource.data.cadangan, resource.data.kuota)
+         || keluarCadangan(resource.data.ikut, resource.data.cadangan, request.resource.data.ikut, request.resource.data.cadangan)
+         || keluarPemain(resource.data.ikut, resource.data.cadangan, request.resource.data.ikut, request.resource.data.cadangan, resource.data.kuota)));
+    }
+
+    // Nomor WhatsApp calon member: siapa pun boleh mendaftar, hanya admin yang boleh membaca.
+    match /calon/{wa} {
+      allow read, update, delete: if admin();
+      allow create: if wa.matches('^62[0-9]{8,13}$')
+        && request.resource.data.keys().hasOnly(['nama', 'posisi', 'level', 'tahu', 'status', 'waktu'])
+        && request.resource.data.nama is string && request.resource.data.nama.size() >= 2 && request.resource.data.nama.size() <= 80
+        && request.resource.data.posisi in ['Kiper', 'Bek', 'Gelandang', 'Penyerang']
+        && request.resource.data.level is string && request.resource.data.level.size() <= 80
+        && request.resource.data.tahu is string && request.resource.data.tahu.size() <= 80
+        && request.resource.data.status == 'Baru'
+        && request.resource.data.waktu == request.time;
+    }
+  }
+}
