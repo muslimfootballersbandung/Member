@@ -2,13 +2,25 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Isi User UID admin utama (menu Authentication) di fungsi utama() di bawah.
-    // Admin utama. Admin lain ditambahkan dari aplikasi, menu Admin.
-    function utama() {
-      return request.auth != null && request.auth.uid in ['GANTI_DENGAN_UID_ADMIN'];
-    }
+    // Semua admin memakai satu akun dengan satu kata sandi. Alamat ini tidak menerima surat,
+    // dan tidak bisa didaftarkan ulang selama akunnya ada.
     function admin() {
-      return utama() || (request.auth != null && exists(/databases/$(database)/documents/admin/$(request.auth.uid)));
+      return request.auth != null
+        && request.auth.token.email == 'admin@mfbgd-35746.firebaseapp.com'
+        && request.auth.token.firebase.sign_in_provider == 'password';
+    }
+
+    // Anggota boleh menambah satu nama baru, tetapi tidak bisa mengubah atau menghapus nama lain.
+    function tambahNama(lama, d) {
+      let x = d.terakhir;
+      let o = d.daftar[x];
+      return d.keys().hasOnly(['daftar', 'terakhir']) && d.daftar is map && d.daftar.size() <= 1000
+        && x is string && x.matches('^[0-9a-z]{9}$') && !(x in lama)
+        && d.daftar.diff(lama).affectedKeys() == [x].toSet()
+        && o.keys().toSet() == ['nama', 'posisi', 'nomor', 'aktif', 'trial', 'baru'].toSet()
+        && o.nama is string && o.nama.size() >= 2 && o.nama.size() <= 40 && !o.nama.matches('.*[<>/@].*')
+        && o.posisi in ['Kiper', 'Bek', 'Gelandang', 'Penyerang']
+        && o.nomor == '' && o.aktif == true && o.trial == false && o.baru == true;
     }
 
     function anggotaAktif(x) {
@@ -43,12 +55,9 @@ service cloud.firestore {
 
     match /info/anggota {
       allow get: if true;
-      allow write: if admin();
-    }
-
-    match /admin/{uid} {
-      allow read: if admin();
-      allow write: if utama();
+      allow create: if admin() || tambahNama({}, request.resource.data);
+      allow update: if admin() || tambahNama(resource.data.daftar, request.resource.data);
+      allow delete: if admin();
     }
 
     // Peringkat musim dan foto profil: terbuka dibaca, hanya admin yang menulis.
