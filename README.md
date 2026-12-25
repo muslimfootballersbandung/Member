@@ -7,7 +7,7 @@ Selama `apiKey` di bagian atas skrip `index.html` masih kosong, aplikasi berjala
 
 1. Buka https://console.firebase.google.com dan buat proyek baru. Paket gratis (Spark) cukup, Google Analytics tidak perlu.
 2. **Firestore Database** > Create database > lokasi `asia-southeast2 (Jakarta)` > production mode.
-3. **Authentication** > Sign-in method > aktifkan **Email/Password**. Lalu di tab Users, tambahkan akun admin dan salin **User UID**-nya.
+3. **Authentication** > Sign-in method > aktifkan **Google** dan **Email/Password**. Di Settings > Authorized domains, tambahkan alamat situs, misalnya `muslimfootballersbandung.github.io`. Lalu di tab Users, tambahkan akun admin dan salin **User UID**-nya.
 4. **Firestore** > tab Rules: tempel isi `firestore.rules`, ganti `GANTI_DENGAN_UID_ADMIN` dengan UID tadi, lalu Publish.
 5. **Project settings** > Your apps > ikon web `</>` > daftarkan aplikasi, lalu salin `apiKey`, `authDomain`, `projectId`, dan `appId` ke `konfigurasi` di `index.html`.
 

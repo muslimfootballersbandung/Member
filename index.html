@@ -80,7 +80,8 @@ summary{cursor:pointer;min-height:44px;padding:10px 0;font-weight:600}
 <div><button class="utama">Kirim pendaftaran</button></div></form>
 <p id="ok" hidden><b>Pendaftaran terkirim.</b> Tunggu pesan WhatsApp dari admin, ya.</p></section></div>
 <div class="in" id="admin" hidden>
-<form id="fp"><h2>Masuk admin</h2><label>Email<input id="p-email" name="email" type="email" autocomplete="username" required></label><label>Kata sandi<input id="p-sandi" name="sandi" type="password" autocomplete="current-password" required></label><div><button class="utama">Masuk</button></div></form>
+<div id="bukan" class="awas" hidden></div>
+<form id="fp"><h2>Masuk admin</h2><div><button type="button" class="utama" id="google">Masuk dengan Google</button></div><p class="mute">Cukup sekali di setiap HP. Anggota biasa tidak perlu masuk.</p><details><summary>Masuk dengan email</summary><section><label>Email<input id="p-email" name="email" type="email" autocomplete="username" required></label><label>Kata sandi<input id="p-sandi" name="sandi" type="password" autocomplete="current-password" required></label><div><button>Masuk</button></div></section></details></form>
 <div id="panel" hidden style="display:grid;gap:36px">
 <div id="awas" class="awas" hidden></div>
 <section><h2 id="je">Buat event</h2><form id="fe">
@@ -95,7 +96,7 @@ summary{cursor:pointer;min-height:44px;padding:10px 0;font-weight:600}
 <section><h2>Calon member</h2><div id="ac"></div></section>
 <section><h2>Member</h2><form id="fa"><div class="dua"><label>Nama<input id="a-nama" name="nama" required maxlength="60"></label><label>Posisi<select id="a-pos" name="posisi"><option>Kiper</option><option>Bek</option><option>Gelandang</option><option>Penyerang</option></select></label></div><div><button>Tambah member</button></div></form><details><summary>Tambah banyak sekaligus</summary><form id="fm"><label>Satu baris satu orang: nama, posisi, nomor punggung<textarea id="m-teks" name="teks" placeholder="Fulan, Bek, 4"></textarea></label><p class="mute">Posisi dan nomor boleh kosong. Tanpa posisi dianggap Gelandang.</p><div><button>Tambah semua</button></div></form></details>
 <label>Cari member<input id="m-cari" autocomplete="off"></label><div id="am"></div></section>
-<section><h2>Admin lain</h2><p class="mute">Buat akunnya dulu di Firebase, menu Authentication, lalu tempel User UID-nya di sini. Hanya admin utama yang bisa mengubah daftar ini.</p><form id="fd"><div class="dua"><label>Nama<input id="d-nama" name="nama" required maxlength="40"></label><label>User UID<input id="d-uid" name="uid" required maxlength="128" autocomplete="off"></label></div><div><button>Tambah admin</button></div></form><div id="ad"></div></section>
+<section><h2>Admin lain</h2><p class="mute">Minta mereka membuka menu Admin dan menekan Masuk dengan Google, lalu tempel kode yang muncul di sini. Hanya admin utama yang bisa mengubah daftar ini.</p><form id="fd"><div class="dua"><label>Nama<input id="d-nama" name="nama" required maxlength="40"></label><label>Kode admin<input id="d-uid" name="uid" required maxlength="128" autocomplete="off"></label></div><div><button>Tambah admin</button></div></form><div id="ad"></div></section>
 <div><button id="keluar">Keluar dari admin</button></div>
 </div></div>
 </main>
@@ -260,7 +261,7 @@ async function mulai() {
     tambahAdmin: (uid, nama) => db.trx(async t => t.tulis('admin/' + uid.trim(), { nama: bersih(nama) })),
     hapusAdmin: uid => db.hapus('admin/' + uid),
     uid: db.uid,
-    masukAdmin: db.masukAdmin, keluarAdmin: db.keluarAdmin, saatLogin: db.saatLogin,
+    masukAdmin: db.masukAdmin, masukGoogle: db.masukGoogle, keluarAdmin: db.keluarAdmin, saatLogin: db.saatLogin,
 
     daftar: (id, x, aksi) => ulangi(() => db.trx(async t => {
       const v = await t.ambil('event/' + id);
@@ -392,6 +393,7 @@ async function adapterFirebase() {
     dengarDok: (p, cb, gagal) => F.onSnapshot(ref(p), s => cb(s.data()), gagal),
     dengar: (k, o, cb, gagal) => F.onSnapshot(tanya(k, o), s => cb(isi(s)), gagal),
     masukAdmin: (e, p) => U.signInWithEmailAndPassword(auth, e, p),
+    masukGoogle: () => { const g = new U.GoogleAuthProvider(); g.setCustomParameters({ prompt: 'select_account' }); return U.signInWithPopup(auth, g); },
     keluarAdmin: () => U.signOut(auth), uid: () => auth.currentUser ? auth.currentUser.uid : '',
     saatLogin: cb => U.onAuthStateChanged(auth, u => cb(!!u))
   };
@@ -432,7 +434,7 @@ function adapterDemo() {
     ambilDok: async p => salin(dok.get(p)), ambilBanyak: async (k, o) => cari(k, o), uid: () => 'demo',
     dengarDok: (p, cb) => pasang(() => cb(salin(dok.get(p)))),
     dengar: (k, o, cb) => pasang(() => cb(cari(k, o))),
-    async masukAdmin() { login(true); }, async keluarAdmin() { login(false); }, saatLogin: cb => { login = cb; cb(false); }
+    async masukAdmin() { login(true); }, async masukGoogle() { login(true); }, async keluarAdmin() { login(false); }, saatLogin: cb => { login = cb; cb(false); }
   };
 }
 
@@ -457,7 +459,8 @@ const tgl = (s, geser) => { const p = s.split('-').map(Number), d = new Date(p[0
 const rp = v => v.biaya ? 'Rp' + v.biaya.toLocaleString('id-ID') + ' per orang' : bola(v) ? 'Biaya menyusul' : 'Gratis';
 const jam = v => v.jam.replace(':', '.');
 const kabar = t => { $('pesan').textContent = t; $('pesan').hidden = false; clearTimeout(jeda); jeda = setTimeout(() => $('pesan').hidden = true, 5000); };
-const pesanGalat = e => ({ 'permission-denied': 'Tidak diizinkan. Mungkin pendaftaran sudah ditutup, atau aturan Firebase belum diperbarui.', unavailable: 'Tidak ada koneksi internet.', 'auth/invalid-credential': 'Email atau kata sandi salah.', 'auth/too-many-requests': 'Terlalu banyak percobaan. Coba lagi nanti.', 'auth/network-request-failed': 'Tidak ada koneksi internet.' })[e.code] || e.message;
+const pesanGalat = e => ({ 'permission-denied': 'Tidak diizinkan. Mungkin pendaftaran sudah ditutup, atau aturan Firebase belum diperbarui.', unavailable: 'Tidak ada koneksi internet.', 'auth/invalid-credential': 'Email atau kata sandi salah.', 'auth/too-many-requests': 'Terlalu banyak percobaan. Coba lagi nanti.', 'auth/popup-closed-by-user': 'Jendela Google ditutup sebelum selesai. Coba lagi.', 'auth/cancelled-popup-request': 'Jendela Google ditutup sebelum selesai. Coba lagi.', 'auth/popup-blocked': 'Browser memblokir jendela Google. Izinkan pop-up, lalu coba lagi.',
+  'auth/unauthorized-domain': 'Alamat ini belum didaftarkan di Firebase: ' + location.hostname, 'auth/operation-not-allowed': 'Login Google belum diaktifkan di Firebase.', 'auth/network-request-failed': 'Tidak ada koneksi internet.' })[e.code] || e.message;
 const jalan = async (tombol, kerja) => { if (tombol) tombol.disabled = true; try { await kerja(); } catch (e) { kabar(pesanGalat(e)); } finally { if (tombol) tombol.disabled = false; } };
 const salin = (teks, pesan) => navigator.clipboard.writeText(teks).then(() => kabar(pesan), () => kabar('Tidak bisa menyalin di browser ini.'));
 
@@ -591,6 +594,7 @@ const adm = (tombol, kerja, pesan) => jalan(tombol, async () => { try { const r 
 /** Tombol yang perlu ditekan dua kali. */
 const dua = (kunci, teks, tanya, kerja, pesan) => h('button', { class: 'bahaya', onclick: ev => { if (yakin !== kunci) { yakin = kunci; ev.target.textContent = tanya; return; } yakin = null; adm(ev.target, kerja, pesan); } }, teks);
 $('fp').onsubmit = e => { e.preventDefault(); jalan(e.submitter, async () => { await toko.masukAdmin($('p-email').value.trim(), $('p-sandi').value); $('p-sandi').value = ''; }); };
+$('google').onclick = e => { $('bukan').hidden = true; jalan(e.currentTarget, () => toko.masukGoogle()); };
 $('keluar').onclick = () => toko.keluarAdmin();
 
 const nl = String.fromCharCode(10);
@@ -684,13 +688,20 @@ async function hitungUlang() {
     try { await toko.simpanMusim(y, s); } catch (e) { tersimpan[y] = undefined; if (e.code === 'permission-denied') aturanKuno(); }
   }
 }
+/** Tombol menyalin aturan dengan UID admin utama sudah terisi. */
+const pasangAturan = uid => h('div', { class: 'aksi' }, h('button', { onclick: ev => jalan(ev.target, async () => { const r = await fetch('firestore.rules', { cache: 'no-store' }); if (!r.ok) throw new Error('Aturan tidak ditemukan. Coba lagi nanti.'); await salin((await r.text()).replaceAll('GANTI_DENGAN_UID_ADMIN', uid), 'Aturan disalin, UID Anda sudah terisi.'); }) }, 'Salin aturan'),
+  h('a', { href: 'https://console.firebase.google.com/project/' + konfigurasi.projectId + '/firestore/rules', target: '_blank', rel: 'noopener' }, 'Buka Firebase'));
 /** Muncul kalau aturan di Firebase lebih lama dari aplikasi. */
 function aturanKuno() {
   if (kuno) return; kuno = true;
   $('awas').hidden = false;
-  $('awas').replaceChildren(h('b', {}, 'Aturan Firebase perlu diperbarui'), h('p', {}, 'Statistik, level, profil, dan admin tambahan belum bisa disimpan. Salin aturan terbaru, tempel di Firebase menggantikan yang lama, lalu tekan Publish.'),
-    h('div', { class: 'aksi' }, h('button', { onclick: ev => jalan(ev.target, async () => { const r = await fetch('firestore.rules', { cache: 'no-store' }); if (!r.ok) throw new Error('Aturan tidak ditemukan. Coba lagi nanti.'); await salin((await r.text()).replaceAll('GANTI_DENGAN_UID_ADMIN', toko.uid()), 'Aturan disalin, UID Anda sudah terisi.'); }) }, 'Salin aturan'),
-      h('a', { href: 'https://console.firebase.google.com/project/' + konfigurasi.projectId + '/firestore/rules', target: '_blank', rel: 'noopener' }, 'Buka Firebase')));
+  $('awas').replaceChildren(h('b', {}, 'Aturan Firebase perlu diperbarui'), h('p', {}, 'Statistik, level, profil, dan admin tambahan belum bisa disimpan. Salin aturan terbaru, tempel di Firebase menggantikan yang lama, lalu tekan Publish.'), pasangAturan(toko.uid()));
+}
+function bukanAdmin(uid) {
+  $('bukan').hidden = false;
+  $('bukan').replaceChildren(h('b', {}, 'Akun ini belum terdaftar sebagai admin'),
+    h('p', {}, 'Ingin jadi admin? Kirim kode ini ke admin utama untuk ditambahkan di menu Admin lain:'), h('code', { style: 'overflow-wrap:anywhere' }, uid), h('button', { onclick: () => salin(uid, 'Kode disalin.') }, 'Salin kode'),
+    h('details', {}, h('summary', {}, 'Saya pemilik aplikasi'), h('section', {}, h('p', {}, 'Salin aturan, tempel di Firebase menggantikan yang lama, tekan Publish, lalu masuk lagi. Akun ini menjadi admin utama.'), pasangAturan(uid))));
 }
 
 const lawanTampil = () => { $('l-lawan').hidden = $('e-jenis').value !== JENIS[2]; };
@@ -728,7 +739,7 @@ try {
     EA = C = null; L = {}; Q = []; AD = []; kuno = false; $('awas').hidden = true;
     $('fp').hidden = ya; $('panel').hidden = !ya;
     if (ya) berhenti = toko.pantauAdmin({ event: d => { EA = d; panel(); hitungUlang(); }, calon: d => { C = d; panel(); }, usul: d => { Q = d; panel(); }, admin: d => { AD = d; panel(); }, level: d => { L = d; panel(); }, kuno: e => { if (e.code === 'permission-denied' && C) aturanKuno(); else setTimeout(() => { if (C && e.code === 'permission-denied') aturanKuno(); }, 3000); } },
-      e => { if (e.code === 'permission-denied') { kabar('Akun ini bukan admin. User UID: ' + toko.uid()); toko.keluarAdmin(); } else kabar(pesanGalat(e)); });
+      e => { if (e.code === 'permission-denied') { bukanAdmin(toko.uid()); toko.keluarAdmin(); } else kabar(pesanGalat(e)); });
   });
 } catch (e) { gagalMuat(e); }
 </script>
