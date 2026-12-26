@@ -53,6 +53,12 @@ service cloud.firestore {
         : iA == sisa && cA == cB;
     }
 
+    // Posisi per event: hanya untuk yang ada di daftar, dan hanya satu yang berubah sekali simpan.
+    function posisiSah(b, a, iA, cA) {
+      return a is map && a.values().hasOnly(['Kiper', 'Bek', 'Gelandang', 'Penyerang'])
+        && a.keys().hasOnly(iA.concat(cA)) && a.diff(b).affectedKeys().size() <= 1;
+    }
+
     match /info/anggota {
       allow get: if true;
       allow create: if admin() || tambahNama({}, request.resource.data);
@@ -93,9 +99,11 @@ service cloud.firestore {
       allow create, delete: if admin();
       allow update: if admin() || (
         request.time < resource.data.tutup
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ikut', 'cadangan'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['ikut', 'cadangan', 'pos'])
         && request.resource.data.ikut is list && request.resource.data.cadangan is list
-        && (masukPemain(resource.data.ikut, resource.data.cadangan, request.resource.data.ikut, request.resource.data.cadangan, resource.data.kuota)
+        && posisiSah(resource.data.get('pos', {}), request.resource.data.get('pos', {}), request.resource.data.ikut, request.resource.data.cadangan)
+        && ((request.resource.data.ikut == resource.data.ikut && request.resource.data.cadangan == resource.data.cadangan)
+         || masukPemain(resource.data.ikut, resource.data.cadangan, request.resource.data.ikut, request.resource.data.cadangan, resource.data.kuota)
          || masukCadangan(resource.data.ikut, resource.data.cadangan, request.resource.data.ikut, request.resource.data.cadangan, resource.data.kuota)
          || keluarCadangan(resource.data.ikut, resource.data.cadangan, request.resource.data.ikut, request.resource.data.cadangan)
          || keluarPemain(resource.data.ikut, resource.data.cadangan, request.resource.data.ikut, request.resource.data.cadangan, resource.data.kuota)));
