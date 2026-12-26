@@ -70,16 +70,17 @@ service cloud.firestore {
       allow write: if admin();
     }
 
-    // Level pemain hanya untuk admin.
+    // Level pemain dan nomor WhatsApp member hanya untuk admin.
     match /rahasia/{x} {
       allow read, write: if admin();
     }
 
-    // Usulan profil: satu per anggota, usulan baru menggantikan yang lama.
+    // Daftar ulang dan usulan profil: satu per anggota, usulan baru menggantikan yang lama.
     match /usul/{id} {
       allow read, delete: if admin();
       allow create, update: if anggotaAktif(id)
-        && request.resource.data.keys().hasOnly(['nomor', 'posisi', 'foto', 'waktu'])
+        && request.resource.data.keys().hasOnly(['nomor', 'posisi', 'foto', 'wa', 'waktu'])
+        && (!('wa' in request.resource.data) || (request.resource.data.wa is string && request.resource.data.wa.matches('^62[0-9]{8,13}$')))
         && request.resource.data.nomor is string && request.resource.data.nomor.matches('^[0-9]{0,3}$')
         && request.resource.data.posisi in ['Kiper', 'Bek', 'Gelandang', 'Penyerang']
         && request.resource.data.foto is string && request.resource.data.foto.size() <= 40000

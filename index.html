@@ -66,7 +66,7 @@ summary{cursor:pointer;font-weight:600;padding:12px 0}details>.tumpuk{padding-to
 dialog{border:0;border-radius:18px 18px 0 0;margin:auto auto 0;width:min(560px,100%);max-width:100%;max-height:88dvh;overflow:auto;padding:20px 16px calc(20px + env(safe-area-inset-bottom));background:var(--bg);color:var(--ink)}
 dialog::backdrop{background:#350613a8}dialog>div{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
 .muka{width:104px;height:104px;border-radius:14px;object-fit:cover;flex:none}
-#pesan{position:fixed;z-index:9;inset:auto 16px calc(92px + env(safe-area-inset-bottom));max-width:520px;margin:auto;background:#26070f;color:#fff;border:1px solid #861534;padding:14px 16px;border-radius:10px}
+#pesan{pointer-events:none;position:fixed;z-index:9;inset:auto 16px calc(92px + env(safe-area-inset-bottom));max-width:520px;margin:auto;background:#26070f;color:#fff;border:1px solid #861534;padding:14px 16px;border-radius:10px}
 #demo{background:#350613;color:#fff;padding:8px 16px;text-align:center}.jebak{position:absolute;left:-9999px}
 @media(min-width:640px){dialog{margin:auto;border-radius:18px}}
 @media(prefers-reduced-motion:no-preference){dialog[open]{animation:naik .18s ease-out}@keyframes naik{from{transform:translateY(24px);opacity:.4}}}
@@ -194,12 +194,18 @@ async function ulangi(kerja) {
 
 // ---------- Operasi aplikasi ----------
 
+/** Rapikan nomor WA jadi 62xxx. Mengembalikan '' kalau bukan nomor yang wajar. */
+function nomorWa(x) {
+  const n = String(x || '').replace(/\D/g, ''), wa = n.startsWith('0') ? '62' + n.slice(1) : n.startsWith('8') ? '62' + n : n;
+  return /^62\d{8,13}$/.test(wa) ? wa : '';
+}
 const orangBaru = (nama, posisi, baru) => ({ nama, posisi: POSISI.includes(posisi) ? posisi : 'Gelandang', nomor: '', aktif: true, trial: false, baru });
 
 async function mulai() {
   const db = demo ? adapterDemo() : await adapterFirebase();
   const ambilAnggota = async t => (await t.ambil('info/anggota')) || { daftar: {} };
   const namaDipakai = (daftar, nama, kecuali) => Object.entries(daftar).some(([k, a]) => k !== kecuali && a.nama.toLowerCase() === nama.toLowerCase());
+  const ambilKontak = async t => (await t.ambil('rahasia/kontak')) || { kontak: {} };
   const NIHIL = ['ikut', 'cadangan', 'mangkir', 'tim', 'laga', 'gol', 'assist', 'motm'];
   const ubahEvent = (id, fn) => db.trx(async t => {
     const v = await t.ambil('event/' + id);
@@ -218,18 +224,19 @@ async function mulai() {
     foto: async x => { const d = await db.ambilDok('foto/' + x); return (d && d.data) || ''; },
     pantauAdmin: (cb, gagal) => {
       const l = [db.dengar('event', { urut: ['tutup', 'desc'], batas: 200 }, d => cb.event(d.map(rapi)), gagal), db.dengar('calon', { urut: ['waktu', 'desc'], batas: 100 }, cb.calon, gagal),
-        db.dengar('usul', { urut: ['waktu', 'asc'], batas: 50 }, cb.usul, gagal), db.dengarDok('rahasia/level', d => cb.level((d && d.level) || {}), gagal)];
+        db.dengar('usul', { urut: ['waktu', 'asc'], batas: 50 }, cb.usul, gagal), db.dengarDok('rahasia/level', d => cb.level((d && d.level) || {}), gagal), db.dengarDok('rahasia/kontak', d => cb.kontak((d && d.kontak) || {}), gagal)];
       return () => l.forEach(f => f());
     },
     simpanMusim: (tahun, pemain) => db.trx(async t => t.tulis('statistik/' + tahun, { pemain })),
     async usul(x, d) {
       if (!/^\d{0,3}$/.test(d.nomor)) throw new Error('Nomor punggung harus 0 sampai 999.');
-      await db.buat('usul/' + x, { nomor: d.nomor, posisi: d.posisi, foto: d.foto });
+      await db.buat('usul/' + x, { nomor: d.nomor, posisi: d.posisi, foto: d.foto, ...(d.wa ? { wa: d.wa } : {}) });
     },
     setujui: x => db.trx(async t => {
-      const u = await t.ambil('usul/' + x), a = await ambilAnggota(t);
+      const u = await t.ambil('usul/' + x), a = await ambilAnggota(t), k = await ambilKontak(t);
       if (!u || !a.daftar[x]) throw new Error('Usulan ini sudah tidak ada.');
-      Object.assign(a.daftar[x], { nomor: u.nomor, posisi: u.posisi });
+      Object.assign(a.daftar[x], { nomor: u.nomor, posisi: u.posisi, baru: false });
+      if (u.wa) { a.daftar[x].lengkap = true; k.kontak[x] = u.wa; t.tulis('rahasia/kontak', k); }
       t.tulis('info/anggota', a);
       if (u.foto) t.tulis('foto/' + x, { data: u.foto });
       t.hapus('usul/' + x);
@@ -261,10 +268,13 @@ async function mulai() {
     }),
     ubahMember: async (x, d, level, foto) => {
       const nama = bersih(d.nama).slice(0, 40); if (!nama) throw new Error('Isi nama.'); if (!/^\d{0,3}$/.test(d.nomor)) throw new Error('Nomor punggung harus 0 sampai 999.');
+      const wa = nomorWa(d.wa); if (d.wa.trim() && !wa) throw new Error('Nomor WhatsApp belum benar. Contoh: 0812xxxxxxxx.');
       await db.trx(async t => {
-        const a = await ambilAnggota(t), l = (await t.ambil('rahasia/level')) || { level: {} };
+        const a = await ambilAnggota(t), kk = await ambilKontak(t), l = (await t.ambil('rahasia/level')) || { level: {} };
         if (namaDipakai(a.daftar, nama, x)) throw new Error('Nama itu sudah ada. Pakai "Nama ini dobel?" untuk menggabungkan.');
-        Object.assign(a.daftar[x], { nama, nomor: d.nomor, posisi: d.posisi, baru: false }); l.level[x] = level; t.tulis('info/anggota', a); t.tulis('rahasia/level', l); if (foto) t.tulis('foto/' + x, { data: foto });
+        Object.assign(a.daftar[x], { nama, nomor: d.nomor, posisi: d.posisi, baru: false }); l.level[x] = level;
+        if (wa) { kk.kontak[x] = wa; a.daftar[x].lengkap = true; } else delete kk.kontak[x];
+        t.tulis('rahasia/kontak', kk); t.tulis('info/anggota', a); t.tulis('rahasia/level', l); if (foto) t.tulis('foto/' + x, { data: foto });
       });
     },
     sahkan: x => db.trx(async t => { const a = await ambilAnggota(t); a.daftar[x].baru = false; t.tulis('info/anggota', a); }),
@@ -280,7 +290,7 @@ async function mulai() {
         if (v.motm === dari) v.motm = tujuan;
         if (v.tutup > new Date()) isiKosong(v);
       });
-      await db.trx(async t => { const a = await ambilAnggota(t); delete a.daftar[dari]; t.tulis('info/anggota', a); });
+      await db.trx(async t => { const a = await ambilAnggota(t), k = await ambilKontak(t); if (k.kontak[dari]) { k.kontak[tujuan] = k.kontak[tujuan] || k.kontak[dari]; delete k.kontak[dari]; a.daftar[tujuan].lengkap = true; t.tulis('rahasia/kontak', k); } delete a.daftar[dari]; t.tulis('info/anggota', a); });
     },
 
     daftar: (id, x, aksi) => ulangi(() => db.trx(async t => {
@@ -294,8 +304,8 @@ async function mulai() {
 
     async gabung(f) {
       if (f.situs) return; // kolom jebakan untuk robot
-      const n = String(f.wa || '').replace(/\D/g, ''), wa = n.startsWith('0') ? '62' + n.slice(1) : n.startsWith('8') ? '62' + n : n;
-      if (!/^62\d{8,13}$/.test(wa)) throw new Error('Nomor WhatsApp belum benar. Contoh: 0812xxxxxxxx.');
+      const wa = nomorWa(f.wa);
+      if (!wa) throw new Error('Nomor WhatsApp belum benar. Contoh: 0812xxxxxxxx.');
       if (bersih(f.nama).length < 2) throw new Error('Isi nama Anda.');
       try {
         await db.buat('calon/' + wa, { nama: bersih(f.nama), posisi: f.posisi, level: bersih(f.level), tahu: bersih(f.tahu), status: 'Baru' });
@@ -372,13 +382,14 @@ async function mulai() {
     }),
 
     calon: (wa, status) => db.trx(async t => {
-      const c = await t.ambil('calon/' + wa), a = await ambilAnggota(t);
+      const c = await t.ambil('calon/' + wa), a = await ambilAnggota(t), k = await ambilKontak(t);
       if (!c) throw new Error('Data pendaftar tidak ditemukan.');
       let id = c.anggota || '';
       if (status === 'Trial' || status === 'Diterima') {
         if (namaDipakai(a.daftar, c.nama, id)) throw new Error('Nama ' + c.nama + ' sudah dipakai member lain. Ubah dulu nama member itu di menu Pemain.');
         id = id || idAcak(); // nomor WA sengaja tidak dipakai sebagai id karena daftar member terbuka
-        a.daftar[id] = { ...a.daftar[id], nama: c.nama, posisi: c.posisi, aktif: true, trial: status === 'Trial' };
+        a.daftar[id] = { ...a.daftar[id], nama: c.nama, posisi: c.posisi, aktif: true, trial: status === 'Trial', lengkap: true };
+        k.kontak[id] = wa; t.tulis('rahasia/kontak', k);
       } else if (id && a.daftar[id]) a.daftar[id].aktif = false;
       if (id) t.tulis('info/anggota', a);
       t.ubah('calon/' + wa, { status, anggota: id });
@@ -461,8 +472,8 @@ const $ = i => document.getElementById(i);
 const h = (t, a, ...k) => { const e = document.createElement(t); for (const x in a) x.startsWith('on') ? e[x] = a[x] : a[x] === true ? e.setAttribute(x, '') : a[x] !== false && a[x] != null && e.setAttribute(x, a[x]); e.append(...k.flat(2).filter(x => x != null && x !== false)); return e; };
 const simpan = { ambil(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }, taruh(k, v) { try { localStorage.setItem(k, v); } catch (e) {} } };
 const TAHUN = new Date().getFullYear(), kunciAku = demo ? 'anggota-demo' : 'anggota', nl = String.fromCharCode(10);
-// O = anggota, E = event terdekat, EA = semua event (admin), C = pendaftar, S = peringkat musim, L = level (admin), Q = usulan profil, H = hasil
-let O = null, E = null, EA = null, C = [], S = {}, L = {}, Q = [], H = null, admin = false, ditolak = false, aku = simpan.ambil(kunciAku), pilihanku = aku;
+// O = anggota, E = event terdekat, EA = semua event (admin), C = pendaftar, S = peringkat musim, L = level (admin), W = nomor WA (admin), Q = usulan profil, H = hasil
+let O = null, E = null, EA = null, C = [], S = {}, L = {}, W = {}, Q = [], H = null, admin = false, ditolak = false, aku = simpan.ambil(kunciAku), pilihanku = aku;
 let toko, musim = TAHUN, urut = 'poin', cari = '', semuaPemain = false, jumlahHasil = 5, teman = '', tunda = false, jeda, stopMusim, stopAdmin, salah = '';
 
 const orang = x => (O && O[x]) || { nama: 'Mantan member', posisi: '' };
@@ -491,6 +502,7 @@ const sayaAdalah = x => { aku = pilihanku = x; simpan.taruh(kunciAku, x); };
 /** Lembar kecil dari bawah layar untuk satu tugas. */
 function lembar(judul, ...isi) { $('isilembar').replaceChildren(h('h2', {}, judul), ...isi.flat().filter(Boolean), h('button', { onclick: tutup }, 'Tutup')); if (!$('lembar').open) $('lembar').showModal(); $('lembar').scrollTop = 0; }
 function tutup() { document.body.append($('pesan')); $('lembar').close(); }
+document.addEventListener('pointerdown', () => { $('pesan').hidden = true; }); // pesan tidak menghalangi tombol di bawahnya
 $('lembar').onclick = e => { if (e.target === $('lembar')) tutup(); };
 $('lembar').onclose = () => { document.body.append($('pesan')); gambar(true); };
 const yakin = (judul, teks, tombol, kerja, pesan) => lembar(judul, h('p', {}, teks), h('button', { class: 'utama lebar', onclick: async ev => { if (await jalan(ev.currentTarget, kerja, pesan)) tutup(); } }, tombol));
@@ -566,7 +578,8 @@ function kartu(v) {
 }
 function layarJadwal() {
   const l = E.filter(v => +v.tutup + 6 * 36e5 > Date.now());
-  return [admin && h('a', { class: 'btn utama lebar', href: '#buat' }, 'Buat event'), ...(l.length ? l.map(kartu) : [h('section', {}, h('h2', {}, 'Belum ada jadwal'), h('p', {}, 'Jadwal main berikutnya akan muncul di sini.'))])];
+  const belum = aku && !admin && !orang(aku).lengkap && simpan.ambil(kunciAku + '-ulang') !== aku;
+  return [admin && h('a', { class: 'btn utama lebar', href: '#buat' }, 'Buat event'), belum && h('div', { class: 'ket' }, h('b', {}, nama(aku) + ', Anda belum daftar ulang'), h('a', { class: 'btn', href: '#ulang' }, 'Isi data sekarang')), ...(l.length ? l.map(kartu) : [h('section', {}, h('h2', {}, 'Belum ada jadwal'), h('p', {}, 'Jadwal main berikutnya akan muncul di sini.'))])];
 }
 
 const tabelTim = v => h('table', {}, h('thead', {}, h('tr', {}, ['Tim', 'Main', 'M', 'S', 'K', 'Gol', 'Poin'].map(x => h('th', {}, x)))),
@@ -626,20 +639,48 @@ async function profil(x) {
 }
 function ubahMember(x) {
   const o = O[x]; let lv = L[x] || 3, foto = h('input', { type: 'file', accept: 'image/*' });
-  const f = h('form', { onsubmit: async e => { e.preventDefault(); const k = f.elements; if (await jalan(e.submitter, async () => { await toko.ubahMember(x, { nama: k.nama.value, nomor: k.nomor.value.trim(), posisi: k.posisi.value }, lv, foto.files[0] ? await kecilkan(foto.files[0]) : ''); }, 'Member diperbarui.')) tutup(); } },
-    h('label', {}, 'Nama', h('input', { name: 'nama', required: true, maxlength: 40, value: o.nama })), h('div', { class: 'dua' }, h('label', {}, 'Nomor punggung', h('input', { name: 'nomor', inputmode: 'numeric', maxlength: 3, value: o.nomor || '' })), h('label', {}, 'Posisi', pilihPosisi(posisi(x)))),
+  const f = h('form', { onsubmit: async e => { e.preventDefault(); const k = f.elements; if (await jalan(e.submitter, async () => { await toko.ubahMember(x, { nama: k.nama.value, nomor: k.nomor.value.trim(), posisi: k.posisi.value, wa: k.wa.value }, lv, foto.files[0] ? await kecilkan(foto.files[0]) : ''); }, 'Member diperbarui.')) tutup(); } },
+    h('label', {}, 'Nama', h('input', { name: 'nama', required: true, maxlength: 40, value: o.nama })), h('div', { class: 'dua' }, h('label', {}, 'Nomor punggung', h('input', { name: 'nomor', inputmode: 'numeric', maxlength: 3, value: o.nomor || '' })), h('label', {}, 'Posisi', pilihPosisi(posisi(x)))), h('label', {}, 'Nomor WhatsApp, hanya admin yang melihat', h('input', { name: 'wa', inputmode: 'tel', value: W[x] || '' })), W[x] && h('a', { href: 'https://wa.me/' + W[x], target: '_blank', rel: 'noopener' }, 'Chat WhatsApp'),
     h('div', { class: 'tumpuk', style: 'gap:6px' }, h('b', {}, 'Level, hanya admin yang melihat'), segmen([1, 2, 3, 4, 5].map(n => [n, n]), lv, n => { lv = n; })), h('label', {}, 'Foto', foto), h('button', { class: 'utama' }, 'Simpan'));
   const ganda = ketikNama('ganda', 'Nama yang benar', () => '', y => y.id && y.id !== x ? yakin('Gabungkan nama?', nama(x) + ' dihapus. Kehadiran dan golnya dipindah ke ' + nama(y.id) + '.', 'Gabungkan', () => toko.gabungkan(x, y.id, EA), 'Nama sudah digabung.') : kabar('Pilih nama lain yang sudah terdaftar.'));
   return h('details', { open: true }, h('summary', {}, 'Ubah member'), h('div', { class: 'tumpuk' }, f, h('details', {}, h('summary', {}, 'Nama ini dobel?'), ganda),
     h('div', { class: 'aksi' }, h('button', { onclick: async ev => { if (await jalan(ev.currentTarget, () => toko.aktifkan(x, !o.aktif), o.aktif ? 'Member dinonaktifkan.' : 'Member aktif lagi.')) tutup(); } }, o.aktif ? 'Nonaktifkan' : 'Aktifkan lagi'), h('button', { onclick: ev => jalan(ev.currentTarget, () => toko.hapusFoto(x), 'Foto dihapus.') }, 'Hapus foto'))));
 }
 
+const pilihGabung = r => h('div', { class: 'pilih' }, [['gabung', 'Member baru'], ['ulang', 'Member lama']].map(([k, t]) => h('a', { href: '#' + k, 'aria-current': k === r && 'page' }, t)));
+/** Daftar ulang member lama: nama langsung bisa dipakai ikut event, data lain menunggu persetujuan admin. */
+function layarUlang() {
+  const o = aku ? orang(aku) : {};
+  const kirim = async (tombol, d, id) => {
+    const ok = await jalan(tombol, async () => {
+      const x = id || await toko.namaBaru(d.nama, d.posisi); await toko.usul(x, d); sayaAdalah(x); simpan.taruh(kunciAku + '-ulang', x);
+      f.replaceWith(h('div', { class: 'ket' }, h('h3', {}, 'Daftar ulang terkirim'), h('p', {}, 'Terima kasih, ' + d.nama + '. Admin akan mengecek datanya. Anda sudah bisa ikut event.'), h('a', { class: 'btn utama', href: '#jadwal' }, 'Lihat jadwal')));
+    });
+    if (ok && $('lembar').open) tutup();
+  };
+  const f = h('form', { onsubmit: e => { e.preventDefault(); const k = f.elements, b = e.submitter; jalan(b, async () => {
+    if (k.situs.value) return;
+    const d = { nama: bersih(k.nama.value), wa: nomorWa(k.wa.value), posisi: k.posisi.value, nomor: k.nomor.value.trim() };
+    if (!d.wa) throw new Error('Nomor WhatsApp belum benar. Contoh: 0812xxxxxxxx.');
+    if (!/^\d{0,3}$/.test(d.nomor)) throw new Error('Nomor punggung harus 0 sampai 999.');
+    d.foto = k.foto.files[0] ? await kecilkan(k.foto.files[0]) : '';
+    const ada = Object.keys(O).find(x => O[x].nama.toLowerCase() === d.nama.toLowerCase());
+    if (ada && !O[ada].aktif) throw new Error('Nama ini tidak aktif. Hubungi admin.');
+    if (ada && ada !== aku) return lembar('Nama ' + O[ada].nama + ' sudah terdaftar', h('p', {}, 'Apakah itu Anda? Kalau bukan, tutup lalu tulis nama yang lebih lengkap.'), h('button', { class: 'utama lebar', onclick: ev => kirim(ev.currentTarget, d, ada) }, 'Ya, itu saya'));
+    setTimeout(() => kirim(b, d, ada));
+  }); } },
+    h('label', {}, 'Nama', h('input', { name: 'nama', required: true, minlength: 2, maxlength: 40, autocomplete: 'name', value: o.nama || '' })), h('label', {}, 'Nomor WhatsApp', h('input', { name: 'wa', required: true, inputmode: 'tel', autocomplete: 'tel', placeholder: '0812xxxxxxxx' })),
+    h('div', { class: 'dua' }, h('label', {}, 'Posisi', pilihPosisi(aku ? posisi(aku) : 'Gelandang')), h('label', {}, 'Nomor punggung', h('input', { name: 'nomor', inputmode: 'numeric', maxlength: 3, value: o.nomor || '', placeholder: 'Boleh kosong' }))),
+    h('label', {}, 'Foto (boleh kosong)', h('input', { name: 'foto', type: 'file', accept: 'image/*' })), h('input', { class: 'jebak', name: 'situs', tabindex: -1, autocomplete: 'off', 'aria-hidden': 'true' }),
+    h('p', { class: 'mute' }, 'Nomor WhatsApp hanya bisa dilihat admin. Nama, posisi, nomor punggung, dan foto terlihat oleh siapa pun yang membuka aplikasi ini.'), h('button', { class: 'utama lebar' }, 'Kirim daftar ulang'));
+  return [h('section', {}, pilihGabung('ulang'), h('h2', {}, 'Daftar ulang'), h('p', {}, 'Untuk yang sudah pernah main bersama MFB. Cukup sekali.'), f)];
+}
 function layarGabung() {
   const f = h('form', { onsubmit: e => { e.preventDefault(); jalan(e.submitter, async () => { await toko.gabung(Object.fromEntries(new FormData(f))); f.replaceWith(h('div', { class: 'ket' }, h('h3', {}, 'Pendaftaran terkirim'), h('p', {}, 'Admin akan menghubungi Anda lewat WhatsApp.'))); }); } },
     h('label', {}, 'Nama', h('input', { name: 'nama', required: true, maxlength: 60, autocomplete: 'name' })), h('label', {}, 'Nomor WhatsApp', h('input', { name: 'wa', required: true, inputmode: 'tel', autocomplete: 'tel', placeholder: '0812xxxxxxxx' })),
     h('div', { class: 'dua' }, h('label', {}, 'Posisi', pilihPosisi('Gelandang')), h('label', {}, 'Pengalaman', h('select', { name: 'level' }, ['Baru mulai', 'Sering main', 'Pernah di klub atau SSB'].map(x => h('option', {}, x))))),
     h('label', {}, 'Tahu MFB dari mana?', h('input', { name: 'tahu', maxlength: 80 })), h('input', { class: 'jebak', name: 'situs', tabindex: -1, autocomplete: 'off', 'aria-hidden': 'true' }), h('p', { class: 'mute' }, 'Nomor WhatsApp hanya bisa dilihat admin.'), h('button', { class: 'utama lebar' }, 'Kirim pendaftaran'));
-  return [h('section', {}, h('h2', {}, 'Gabung MFB'), h('p', {}, 'Isi data singkat ini. Admin akan mengajak Anda ikut trial.'), f)];
+  return [h('section', {}, pilihGabung('gabung'), h('h2', {}, 'Gabung MFB'), h('p', {}, 'Isi data singkat ini. Admin akan mengajak Anda ikut trial.'), f)];
 }
 
 // ---------- Layar admin ----------
@@ -658,26 +699,32 @@ function layarPasang() {
   return [h('section', {}, h('h2', {}, 'Buat kata sandi admin'), h('p', {}, 'Cukup sekali. Semua admin memakai kata sandi ini. Minimal 8 huruf atau angka, dan jangan yang mudah ditebak.'),
     formSandi('Buat kata sandi', [sandi('baru', 'Kata sandi baru', 'new-password'), sandi('ulang', 'Ketik sekali lagi', 'new-password')], async k => toko.buatSandi(samakan(k))))];
 }
-const perlu = () => Object.keys(O || {}).filter(x => O[x].baru && O[x].aktif).length + Q.length + C.filter(c => c.status === 'Baru').length;
+const namaBelumCek = () => Object.keys(O || {}).filter(x => O[x].baru && O[x].aktif && !Q.some(u => u.id === x));
+const perlu = () => namaBelumCek().length + Q.length + C.filter(c => c.status === 'Baru').length;
 function layarAdmin() {
   if (ditolak) return [kotakAturan()];
   if (!admin) return [h('section', {}, h('h2', {}, 'Masuk admin'), h('p', { class: 'mute' }, 'Anggota tidak perlu masuk.'), formSandi('Masuk', [sandi('sandi', 'Kata sandi', 'current-password')], k => toko.masukAdmin(k.sandi.value)))];
   const menu = (r, t, k, n) => h('a', { class: 'baris', href: '#' + r, style: 'color:inherit;text-decoration:none' }, h('span', {}, h('b', {}, t), h('br'), h('span', { class: 'mute' }, k)), n > 0 && h('span', { class: 'lencana' }, n));
-  return [h('section', { style: 'gap:0' }, h('h2', {}, 'Admin'), menu('buat', 'Buat event', 'Jadwal baru, isian sebelumnya sudah terisi'), menu('jadwal', 'Kelola event', 'Peserta, tim, dan skor ada di tiap event'), menu('cek', 'Perlu dicek', 'Pendaftar, nama baru, dan usulan profil', perlu()), menu('member', 'Tambah member', 'Satu atau banyak nama sekaligus'), menu('sandi', 'Ganti kata sandi', 'Misalnya saat ada admin yang berhenti')),
+  return [h('section', { style: 'gap:0' }, h('h2', {}, 'Admin'), menu('buat', 'Buat event', 'Jadwal baru, isian sebelumnya sudah terisi'), menu('jadwal', 'Kelola event', 'Peserta, tim, dan skor ada di tiap event'), menu('cek', 'Perlu dicek', 'Pendaftar, daftar ulang, dan nama baru', perlu()), menu('undang', 'Kirim link pendaftaran', 'Untuk member baru dan member lama'), menu('member', 'Tambah member', 'Satu atau banyak nama sekaligus'), menu('sandi', 'Ganti kata sandi', 'Misalnya saat ada admin yang berhenti')),
     h('div', {}, h('button', { onclick: () => toko.keluarAdmin() }, 'Keluar dari admin'))];
 }
 const layarSandi = () => [h('section', {}, h('h2', {}, 'Ganti kata sandi'), h('p', {}, 'Admin lain harus masuk lagi dengan kata sandi yang baru.'), formSandi('Ganti kata sandi', [sandi('lama', 'Kata sandi sekarang', 'current-password'), sandi('baru', 'Kata sandi baru', 'new-password'), sandi('ulang', 'Ketik sekali lagi', 'new-password')], async k => { await toko.gantiSandi(k.lama.value, samakan(k)); ke('admin'); kabar('Kata sandi sudah diganti.'); }))];
+function layarUndang() {
+  const alamat = location.href.split('#')[0], blok = (t, k, r, pesan) => h('section', {}, h('h2', {}, t), h('p', {}, k), h('div', { class: 'aksi' }, h('a', { class: 'btn utama', href: 'https://wa.me/?text=' + encodeURIComponent(pesan + nl + alamat + '#' + r), target: '_blank', rel: 'noopener' }, 'Kirim ke WhatsApp'), h('button', { onclick: () => salin(alamat + '#' + r, 'Link disalin.') }, 'Salin link')));
+  return [blok('Member baru', 'Kirim ke orang yang menghubungi admin dan ingin bergabung.', 'gabung', 'Assalamualaikum. Untuk gabung Muslim Footballers Bandung, isi data di sini:'), blok('Member lama', 'Kirim ke grup supaya semua member lama daftar ulang.', 'ulang', 'Assalamualaikum. Member lama Muslim Footballers Bandung, mohon daftar ulang di sini. Cukup sekali:')];
+}
 function layarMember() {
   const f = h('form', { onsubmit: e => { e.preventDefault(); jalan(e.submitter, async () => { const r = await toko.tambahBanyak(f.elements.teks.value); f.elements.teks.value = ''; f.elements.teks.blur(); return r; }, r => r.n + ' member ditambahkan.' + (r.lewati.length ? ' Dilewati: ' + r.lewati.join(', ') + '.' : '')); } },
     h('label', {}, 'Satu baris satu orang', h('textarea', { name: 'teks', id: 'banyak', required: true, placeholder: 'Fulan' + nl + 'Budi, Kiper, 1' })), h('p', { class: 'mute' }, 'Posisi dan nomor punggung boleh kosong. Level dan foto diatur di menu Pemain.'), h('button', { class: 'utama' }, 'Tambah'));
   return [h('section', {}, h('h2', {}, 'Tambah member'), f)];
 }
 function layarCek() {
-  const baru = urutNama(Object.keys(O).filter(x => O[x].baru && O[x].aktif)), kerja = (t, fn, pesan, kelas) => h('button', { class: kelas || '', onclick: ev => jalan(ev.currentTarget, fn, pesan) }, t);
+  const baru = urutNama(namaBelumCek()), belum = aktif().filter(x => !O[x].lengkap && !Q.some(u => u.id === x)), kerja = (t, fn, pesan, kelas) => h('button', { class: kelas || '', onclick: ev => jalan(ev.currentTarget, fn, pesan) }, t);
   return [h('section', { style: 'gap:0' }, h('h2', {}, 'Pendaftar'), C.length ? C.map(c => h('div', { class: 'baris', style: 'flex-wrap:wrap' }, h('div', {}, h('b', {}, c.nama), h('br'), c.posisi + ', ' + c.level, c.tahu && h('span', { class: 'mute' }, '. Dari ' + c.tahu)), h('span', { class: 'lencana' }, c.status),
-    h('div', { class: 'aksi', style: 'flex-basis:100%' }, h('a', { class: 'btn', href: 'https://wa.me/' + c.id, target: '_blank', rel: 'noopener' }, 'Chat WA'), c.status === 'Baru' && kerja('Trial', () => toko.calon(c.id, 'Trial'), c.nama + ' ikut trial.', 'utama'), c.status !== 'Diterima' && kerja('Terima', () => toko.calon(c.id, 'Diterima'), c.nama + ' diterima.', c.status === 'Trial' ? 'utama' : ''), !['Ditolak', 'Diterima'].includes(c.status) && kerja('Tolak', () => toko.calon(c.id, 'Ditolak'), c.nama + ' ditolak.'), ['Ditolak', 'Diterima'].includes(c.status) && h('button', { onclick: () => yakin('Hapus data ' + c.nama + '?', 'Nomor WhatsApp dan data pendaftarannya dihapus. Kalau sudah diterima, namanya tetap jadi member.', 'Hapus data', () => toko.hapusCalon(c.id), 'Data dihapus.') }, 'Hapus data')))) : h('p', { class: 'mute' }, 'Belum ada pendaftar.')),
+    h('div', { class: 'aksi', style: 'flex-basis:100%' }, h('a', { class: 'btn', href: 'https://wa.me/' + c.id, target: '_blank', rel: 'noopener' }, 'Chat WA'), c.status === 'Baru' && kerja('Trial', () => toko.calon(c.id, 'Trial'), c.nama + ' ikut trial.', 'utama'), c.status !== 'Diterima' && kerja('Terima', () => toko.calon(c.id, 'Diterima'), c.nama + ' diterima.', c.status === 'Trial' ? 'utama' : ''), !['Ditolak', 'Diterima'].includes(c.status) && kerja('Tolak', () => toko.calon(c.id, 'Ditolak'), c.nama + ' ditolak.'), ['Ditolak', 'Diterima'].includes(c.status) && h('button', { onclick: () => yakin('Hapus data ' + c.nama + '?', c.status === 'Diterima' ? 'Data pendaftarannya dihapus. Nama dan nomor WhatsApp tetap ada di profil member.' : 'Nomor WhatsApp dan data pendaftarannya dihapus.', 'Hapus data', () => toko.hapusCalon(c.id), 'Data dihapus.') }, 'Hapus data')))) : h('p', { class: 'mute' }, 'Belum ada pendaftar.')),
     h('section', { style: 'gap:0' }, h('h2', {}, 'Nama baru'), h('p', { class: 'mute' }, 'Nama yang diketik sendiri saat daftar event.'), baru.map(x => h('div', { class: 'baris' }, h('span', {}, h('b', {}, nama(x)), h('br'), h('span', { class: 'mute' }, posisi(x))), h('button', { onclick: () => profil(x) }, 'Ubah'), kerja('Oke', () => toko.sahkan(x), nama(x) + ' disahkan.', 'utama'))), !baru.length && h('p', {}, 'Tidak ada.')),
-    h('section', { style: 'gap:0' }, h('h2', {}, 'Usulan profil'), Q.map(u => h('div', { class: 'baris', style: 'flex-wrap:wrap' }, h('div', { class: 'aksi' }, u.foto && u.foto.startsWith('data:image/jpeg;base64,') && h('img', { src: u.foto, alt: 'Foto usulan', width: 72, height: 72, style: 'border-radius:10px' }), h('span', {}, h('b', {}, nama(u.id)), h('br'), u.posisi + (u.nomor ? ', nomor ' + u.nomor : ''))), h('div', { class: 'aksi' }, kerja('Tolak', () => toko.tolak(u.id), 'Usulan ditolak.'), kerja('Setujui', () => toko.setujui(u.id), 'Profil diperbarui.', 'utama')))), !Q.length && h('p', { class: 'mute' }, 'Tidak ada.'))];
+    h('section', { style: 'gap:0' }, h('h2', {}, 'Daftar ulang dan usulan profil'), Q.map(u => h('div', { class: 'baris', style: 'flex-wrap:wrap' }, h('div', { class: 'aksi' }, u.foto && u.foto.startsWith('data:image/jpeg;base64,') && h('img', { src: u.foto, alt: 'Foto usulan', width: 72, height: 72, style: 'border-radius:10px' }), h('span', {}, h('b', {}, nama(u.id)), h('br'), u.posisi + (u.nomor ? ', nomor ' + u.nomor : ''), u.wa && h('br'), u.wa && h('a', { href: 'https://wa.me/' + u.wa, target: '_blank', rel: 'noopener' }, 'Chat ' + u.wa))), h('div', { class: 'aksi' }, kerja('Tolak', () => toko.tolak(u.id), 'Usulan ditolak.'), kerja('Setujui', () => toko.setujui(u.id), 'Profil diperbarui.', 'utama')))), !Q.length && h('p', { class: 'mute' }, 'Tidak ada.')),
+    belum.length > 0 && h('details', { 'data-k': 'belum' }, h('summary', {}, belum.length + ' member belum daftar ulang'), h('p', {}, belum.map(nama).join(', ')))];
 }
 
 const iso = d => [d.getFullYear(), d.getMonth() + 1, d.getDate()].map(x => String(x).padStart(2, '0')).join('-');
@@ -780,14 +827,14 @@ function tabSkor(v) {
 
 // ---------- Jalannya layar ----------
 
-const LAYAR = { jadwal: layarJadwal, hasil: layarHasil, pemain: layarPemain, gabung: layarGabung, admin: layarAdmin, pasang: layarPasang };
-const KHUSUS = { buat: layarBuat, event: layarEvent, cek: layarCek, member: layarMember, sandi: layarSandi };
-const TETAP = ['gabung', 'buat', 'member', 'sandi', 'admin', 'pasang']; // layar isian: jangan digambar ulang oleh data baru
+const LAYAR = { jadwal: layarJadwal, hasil: layarHasil, pemain: layarPemain, gabung: layarGabung, ulang: layarUlang, admin: layarAdmin, pasang: layarPasang };
+const KHUSUS = { buat: layarBuat, event: layarEvent, cek: layarCek, member: layarMember, undang: layarUndang, sandi: layarSandi };
+const TETAP = ['gabung', 'ulang', 'buat', 'member', 'sandi', 'admin', 'pasang']; // layar isian: jangan digambar ulang oleh data baru
 const rute = () => location.hash.slice(1).split('/').map(decodeURIComponent);
 let terakhir = '';
 function gambar(paksa) {
   const [r, ...sisa] = rute(), kunci = location.hash + admin + ditolak, n = perlu();
-  document.querySelectorAll('nav a').forEach(a => a.hash === '#' + (LAYAR[r] ? r : KHUSUS[r] ? '' : 'jadwal') ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  document.querySelectorAll('nav a').forEach(a => a.hash === '#' + (r === 'ulang' ? 'gabung' : LAYAR[r] ? r : KHUSUS[r] ? '' : 'jadwal') ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
   $('keadmin').replaceChildren('Admin', admin && n > 0 ? h('span', { class: 'lencana' }, n) : '');
   if (salah) return $('layar').replaceChildren(h('p', {}, salah));
   if (!O || !E) return;
@@ -828,7 +875,7 @@ async function hitungUlang() {
 function pantauMusim() { if (stopMusim) stopMusim(); S = {}; gambar(); stopMusim = toko.pantauMusim(musim, d => { S = d; gambar(rute()[0] === 'pemain' && !$('lembar').open && document.activeElement.id !== 'cari'); }, () => {}); }
 function pantauAdmin() {
   if (stopAdmin) stopAdmin();
-  stopAdmin = toko.pantauAdmin({ event: d => { EA = d; const lama = admin; admin = true; ditolak = false; gambar(); if (!lama && rute()[0] === 'pasang') ke('admin'); clearTimeout(jedaMusim); jedaMusim = setTimeout(hitungUlang, 800); }, calon: d => { C = d; gambar(); }, usul: d => { Q = d; gambar(); }, level: d => { L = d; gambar(); } },
+  stopAdmin = toko.pantauAdmin({ event: d => { EA = d; const lama = admin; admin = true; ditolak = false; gambar(); if (!lama && rute()[0] === 'pasang') ke('admin'); clearTimeout(jedaMusim); jedaMusim = setTimeout(hitungUlang, 800); }, calon: d => { C = d; gambar(); }, usul: d => { Q = d; gambar(); }, level: d => { L = d; gambar(); }, kontak: d => { W = d; gambar(); } },
     e => { if (e.code !== 'permission-denied') return kabar(pesanGalat(e)); if (!ditolak) { ditolak = true; admin = false; EA = null; gambar(true); } });
 }
 $('demo').hidden = !demo;
@@ -840,7 +887,7 @@ try {
   pantauMusim(); if (rute()[0] === 'hasil') muatHasil();
   toko.saatLogin(ya => {
     if (ya) return pantauAdmin();
-    if (stopAdmin) { stopAdmin(); stopAdmin = null; } admin = ditolak = false; EA = null; C = []; Q = []; L = {}; gambar();
+    if (stopAdmin) { stopAdmin(); stopAdmin = null; } admin = ditolak = false; EA = null; C = []; Q = []; L = {}; W = {}; gambar();
   });
   setInterval(gambar, 60000); // supaya pendaftaran menutup sendiri saat main dimulai
 } catch (e) { gagalMuat(e); }
