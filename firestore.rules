@@ -75,7 +75,7 @@ service cloud.firestore {
       allow read, write: if admin();
     }
 
-    // Daftar ulang dan usulan profil: satu per anggota, usulan baru menggantikan yang lama.
+    // Pendaftaran member dan usulan profil: satu per anggota, usulan baru menggantikan yang lama.
     match /usul/{id} {
       allow read, delete: if admin();
       allow create, update: if anggotaAktif(id)
@@ -99,19 +99,6 @@ service cloud.firestore {
          || masukCadangan(resource.data.ikut, resource.data.cadangan, request.resource.data.ikut, request.resource.data.cadangan, resource.data.kuota)
          || keluarCadangan(resource.data.ikut, resource.data.cadangan, request.resource.data.ikut, request.resource.data.cadangan)
          || keluarPemain(resource.data.ikut, resource.data.cadangan, request.resource.data.ikut, request.resource.data.cadangan, resource.data.kuota)));
-    }
-
-    // Nomor WhatsApp calon member: siapa pun boleh mendaftar, hanya admin yang boleh membaca.
-    match /calon/{wa} {
-      allow read, update, delete: if admin();
-      allow create: if wa.matches('^62[0-9]{8,13}$')
-        && request.resource.data.keys().hasOnly(['nama', 'posisi', 'level', 'tahu', 'status', 'waktu'])
-        && request.resource.data.nama is string && request.resource.data.nama.size() >= 2 && request.resource.data.nama.size() <= 80
-        && request.resource.data.posisi in ['Kiper', 'Bek', 'Gelandang', 'Penyerang']
-        && request.resource.data.level is string && request.resource.data.level.size() <= 80
-        && request.resource.data.tahu is string && request.resource.data.tahu.size() <= 80
-        && request.resource.data.status == 'Baru'
-        && request.resource.data.waktu == request.time;
     }
   }
 }

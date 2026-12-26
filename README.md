@@ -13,8 +13,8 @@ Syarat di Firebase: login **Email/Password** aktif (Authentication > Sign-in met
 
 ## Link untuk dibagikan
 
-- Member baru: akhiri alamat dengan `#gabung`
-- Member lama, daftar ulang: akhiri alamat dengan `#ulang`
+- Daftar member, baru dan lama: akhiri alamat dengan `#daftar`
+- Daftar event: alamat biasa, tanpa tambahan
 
 ## Kata sandi admin
 
@@ -29,7 +29,7 @@ Alamat akun itu dan nilai `konfigurasi` boleh publik. Yang melindungi data adala
 |---|---|---|
 | `event` | Jadwal, peserta, tim, skor, gol, assist | Semua orang |
 | `info/anggota`, `foto`, `statistik` | Nama, posisi, nomor, foto, peringkat per tahun | Semua orang |
-| `calon`, `usul`, `rahasia` | Nomor WhatsApp pendaftar, daftar ulang dan usulan profil, level dan nomor WhatsApp member | Admin |
+| `usul`, `rahasia` | Pendaftaran member dan usulan profil, level dan nomor WhatsApp member | Admin |
 
 Anggota boleh menambah nama baru dan daftar atau batal sampai main dimulai. Selebihnya hanya admin.
 Peringkat dihitung ulang setiap kali admin membuka aplikasi atau mengubah hasil.
